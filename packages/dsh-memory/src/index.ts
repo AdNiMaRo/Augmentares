@@ -48,6 +48,9 @@ export interface Config {
     targetScope?: string;
     indexOut?: string;
     cwd?: string;
+    extractor?: string;
+    model?: string;
+    trigger?: string;
   };
 }
 
@@ -59,6 +62,9 @@ export const Config: z<Config> = z.object({
     targetScope: z.string(),
     indexOut: z.string(),
     cwd: z.string(),
+    extractor: z.string(),
+    model: z.string(),
+    trigger: z.string(),
   }),
 });
 
@@ -160,6 +166,9 @@ export function apply(ctx: Context, config: Config = {}): void {
       ...(reflection.targetScope !== undefined ? { targetScope: reflection.targetScope as MemoryScope } : {}),
       ...(reflection.indexOut !== undefined ? { indexOut: reflection.indexOut } : {}),
       ...(reflection.cwd !== undefined ? { cwd: reflection.cwd } : {}),
+      ...(reflection.extractor !== undefined ? { extractor: reflection.extractor === 'llm' ? 'llm' : 'marker' } : {}),
+      ...(reflection.model !== undefined ? { model: reflection.model } : {}),
+      ...(reflection.trigger !== undefined ? { trigger: reflection.trigger === 'turn-end' ? 'turn-end' : 'session-end' } : {}),
     });
   }
 }

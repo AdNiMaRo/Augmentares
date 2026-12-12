@@ -7,7 +7,7 @@
 
 import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
-import { reflect, type TranscriptMessage } from '@augmentares/reflection';
+import { reflect, createLlmExtractor, type TranscriptMessage } from '@augmentares/reflection';
 import type { MemoryScope } from '@augmentares/memory';
 
 /** Projektion des Agent-Session-Transkripts in TranscriptMessage[] (Rolle + Text). */
@@ -59,29 +59,53 @@ export interface ReflectionConfig {
   indexOut?: string;
   /** Arbeitsverzeichnis für Root-Auflösung (Default: process.cwd()). */
   cwd?: string;
+  /** Extraktor: 'marker' (Default, Stopgap) oder 'llm' (LLM-Extraktion). */
+  extractor?: 'marker' | 'llm';
+  /** Modell für den LLM-Extraktor (Default: env AUGMENTARES_LLM_MODEL ?? 'default-chat'). */
+  model?: string;
+  /** Trigger: 'session-end' (Default, agent/disposed) oder 'turn-end' (agent/turn-stopping, awaitable). */
+  trigger?: 'session-end' | 'turn-end';
 }
 
 /**
- * Registriert den End-of-Session-Reflexions-Hook (agent/disposed → reflect).
- * Fire-and-forget: Reflexion darf den Agent-Lifecycle nie crashen oder blockieren.
- * Hinweis: bei One-Shot-Headless-Läufen hängt der Abschluss vom dsh-Shutdown-Verhalten ab.
+ * Registriert den Reflexions-Hook. Opt-in.
+ * - trigger 'session-end' (Default): agent/disposed, fire-and-forget (End-of-Session-Semantik;
+ *   bei One-Shot-Headless hängt der Abschluss vom Shutdown-Verhalten ab).
+ * - trigger 'turn-end': agent/turn-stopping (serial/awaitable) — Reflexion abgeschlossen vor
+ *   Turn-Close (zuverlässig, auch headless).
+ * extractor 'llm' nutzt createLlmExtractor; 'marker' (Default) ist der deterministische Stopgap.
+ * Reflexion ist best-effort: crashet/blockiert den Lifecycle nie.
  */
 export function registerReflection(ctx: Context, config: ReflectionConfig = {}): void {
   if (config.enabled !== true) return;
-  ctx.on('agent/disposed', (ev) => {
-    const agent = ev.agent;
-    void (async () => {
-      try {
-        const transcript = collectTranscript(agent);
-        if (transcript.length === 0) return;
-        await reflect(transcript, {
-          ...(config.targetScope !== undefined ? { targetScope: config.targetScope } : {}),
-          ...(config.indexOut !== undefined ? { indexOut: config.indexOut } : {}),
-          ...(config.cwd !== undefined ? { cwd: config.cwd } : {}),
-        });
-      } catch {
-        // Reflexion ist best-effort; nie den Lifecycle crashen.
-      }
-    })();
-  });
+  const extractor =
+    config.extractor === 'llm'
+      ? createLlmExtractor({ ...(config.model !== undefined ? { model: config.model } : {}) })
+      : undefined;
+  const reflectOptions = {
+    ...(extractor !== undefined ? { extractor } : {}),
+    ...(config.targetScope !== undefined ? { targetScope: config.targetScope } : {}),
+    ...(config.indexOut !== undefined ? { indexOut: config.indexOut } : {}),
+    ...(config.cwd !== undefined ? { cwd: config.cwd } : {}),
+  };
+
+  async function reflectAgent(agent: Agent): Promise<void> {
+    try {
+      const transcript = collectTranscript(agent);
+      if (transcript.length === 0) return;
+      await reflect(transcript, reflectOptions);
+    } catch {
+      // Reflexion ist best-effort; nie den Lifecycle crashen.
+    }
+  }
+
+  if (config.trigger === 'turn-end') {
+    ctx.on('agent/turn-stopping', async (ev) => {
+      await reflectAgent(ev.agent);
+    });
+  } else {
+    ctx.on('agent/disposed', (ev) => {
+      void reflectAgent(ev.agent);
+    });
+  }
 }

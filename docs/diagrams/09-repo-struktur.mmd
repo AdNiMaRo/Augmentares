@@ -1,0 +1,26 @@
+flowchart TD
+    ROOT["augmentares/"]
+    ROOT --> PLAN["PLAN.md: Master-Plan, D1-D7, Checklisten"]
+    ROOT --> README["README.md: Quickstart"]
+    ROOT --> DOCS["docs/"]
+    DOCS --> ADR["adr/: 0001, 0002, 0003"]
+    DOCS --> SKILLSTD["skill-standard.md"]
+    DOCS --> IDEEN["ideen.md: Backlog"]
+    ROOT --> PROFILES["profiles/augmentares/cordis.patch.yml"]
+    ROOT --> SCRIPTS["scripts/"]
+    SCRIPTS --> S1["setup-profile.mjs"]
+    SCRIPTS --> S2["e2e-headless.mjs (3 Szenarien)"]
+    SCRIPTS --> S3["build-skill-index.mjs"]
+    SCRIPTS --> S4["apply-vendor-patches.mjs"]
+    ROOT --> PKG["packages/"]
+    PKG --> PCORE["core/: Harness-Baseline"]
+    PKG --> PMEM["memory/: Typen, Roots, Parser"]
+    ROOT --> EX["examples/skills/echo-params/"]
+    ROOT --> PATCHES["patches/: leer (Phase 0)"]
+
+    classDef root fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
+    classDef doc fill:#fff8e1,stroke:#f9a825
+    classDef code fill:#e8f5e9,stroke:#2e7d32
+    class ROOT root
+    class PLAN,README,DOCS,ADR,SKILLSTD,IDEEN doc
+    class PROFILES,SCRIPTS,S1,S2,S3,S4,PKG,PCORE,PMEM,EX,PATCHES code

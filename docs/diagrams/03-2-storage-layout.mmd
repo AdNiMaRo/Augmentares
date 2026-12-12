@@ -1,0 +1,32 @@
+flowchart TB
+    subgraph Home["AUGMENTARES_HOME oder ~/.augmentares/"]
+        G["global/: geteilt für alle"]
+        U["user/: Vorlieben, privat, später users/ID/"]
+    end
+    subgraph Proj["Projekt: .augmentares/ (opt-in, gitignore)"]
+        P["Einträge: *.md mit Frontmatter"]
+        P_SKILL["skills/: lokale Skills (Phase 2)"]
+    end
+    subgraph DSHRoots["dsh-native Skill-Roots (Phase 1, aktiv)"]
+        R100["Rang 100: projectRoot/.dsh/skills"]
+        R200["Rang 200: projectRoot/.agents/skills"]
+        R400["Rang 400: DSH_HOME/skills"]
+        R500["Rang 500: ~/.agents/skills"]
+    end
+
+    ENTRY["Eintrag = eine Datei: name, description, type, optional scope/tags"]
+    IDX["Abgeleiteter Index (JSON): Build-Artefakt, nie Handpflege"]
+
+    ENTRY -.-> G
+    ENTRY -.-> U
+    ENTRY -.-> P
+    IDX -.-> ENTRY
+
+    classDef home fill:#e3f2fd,stroke:#1565c0
+    classDef proj fill:#e8f5e9,stroke:#2e7d32
+    classDef dsh fill:#f3e5f5,stroke:#7b1fa2
+    classDef entry fill:#fff8e1,stroke:#f9a825,stroke-width:2px
+    class G,U home
+    class P,P_SKILL proj
+    class R100,R200,R400,R500 dsh
+    class ENTRY,IDX entry

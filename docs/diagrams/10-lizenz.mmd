@@ -1,0 +1,28 @@
+flowchart LR
+    subgraph OKBOX["Erlaubt"]
+        O1["dsh (MIT): Dependency + Patches"]
+        O2["Augmentor: nur Konzepte, kein Code"]
+        O3["Lares: nur Muster, kein Code"]
+    end
+    subgraph OWNBOX["Eigenes"]
+        OWN["MIT mit Resale-Restriktion, SPDX-Header"]
+    end
+    subgraph NOBOX["Nicht tun"]
+        N1["Kein Code ohne Prüfung übernehmen"]
+        N2["Keine Lizenztexte kopieren"]
+        N3["Keine Secrets committen"]
+    end
+
+    O1 --> OWN
+    O2 -.->|Ideen| OWN
+    O3 -.->|Muster| OWN
+    N1 -.->|verboten| OWN
+    N2 -.->|verboten| OWN
+    N3 -.->|verboten| OWN
+
+    classDef ok fill:#e8f5e9,stroke:#2e7d32
+    classDef own fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
+    classDef no fill:#ffebee,stroke:#c62828
+    class O1,O2,O3 ok
+    class OWN own
+    class N1,N2,N3 no

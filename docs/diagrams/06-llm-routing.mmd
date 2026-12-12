@@ -1,0 +1,18 @@
+flowchart LR
+    ENV["Env: BASE_URL + API_KEY + MODEL"]
+    PATCHY["cordis.patch.yml: Provider augmentares, openai-completions, maxTokens 32000"]
+    PIC["dsh-llm-pi-ai: Multi-Provider-Adapter"]
+    GW["OpenAI-kompatibler Gateway: Router, vLLM, Ollama, DeepSeek"]
+    NOTE["Platzhalter-Key genügt für auth-lose Gateways"]
+
+    ENV --> PATCHY
+    PATCHY --> PIC
+    PIC -->|OpenAI-API| GW
+    NOTE -.-> PIC
+
+    classDef env fill:#fff8e1,stroke:#f9a825
+    classDef patch fill:#e3f2fd,stroke:#1565c0
+    classDef gw fill:#e8f5e9,stroke:#2e7d32
+    class ENV env
+    class PATCHY,PIC patch
+    class GW gw

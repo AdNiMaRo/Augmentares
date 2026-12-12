@@ -1,0 +1,52 @@
+flowchart TB
+    subgraph Augmentares["Augmentares (eigenes Repo)"]
+        A_CORE["packages/core: Harness-Kern"]
+        A_MEM["packages/memory: 2x2-Gedächtnis"]
+        A_PROF["profiles/augmentares: cordis.patch.yml, LLM-Routing per Env"]
+        A_SCRIPTS["scripts/: setup, E2E, Index, Patches"]
+    end
+
+    subgraph DSH["deepseek-harness (dsh) — Fundament, MIT"]
+        DSH_CORE["@deepseek-ai/dsh 0.3.0-alpha.1: Engine"]
+        DSH_SKILL["dsh-skill-filesystem: SKILL.md, Roots 100-500"]
+        DSH_LLM["dsh-llm-pi-ai: OpenAI-kompatibel"]
+        DSH_HEADLESS["dsh-headless: One-shot, NDJSON"]
+        DSH_SPILL["dsh-spill/compaction: Offloading"]
+    end
+
+    subgraph RefAug["Augmentor Agent — Konzept-Referenz"]
+        AUG["Engine-Adapter-Muster, Feature-Inventar, Prompt-Bibliothek"]
+    end
+
+    subgraph RefLares["Lares — Produktmodell"]
+        LAR["Olares-App-Modell: Chart, Entrance, Router-Auth"]
+    end
+
+    subgraph Gateways["LLM-Gateways (austauschbar)"]
+        G_ROUTER["Olares Router: 127.0.0.1:8080/llm/v1"]
+        G_OAI["OpenAI-kompatibel: vLLM, Ollama, DeepSeek"]
+    end
+
+    DSH_CORE -->|gepinnte Dependency| A_CORE
+    DSH_SKILL -.->|Format adoptiert| A_MEM
+    DSH_HEADLESS -->|Template-Basis| A_PROF
+    DSH_LLM -->|Provider-Route| A_PROF
+    DSH_SPILL -.->|gemountet| A_CORE
+
+    AUG -.->|nur Konzepte| A_CORE
+    LAR -.->|nur Muster| A_CORE
+
+    A_PROF -->|OpenAI-API| G_ROUTER
+    A_PROF -->|OpenAI-API| G_OAI
+
+    A_SCRIPTS -.->|installiert Patch| A_PROF
+    A_SCRIPTS -.->|Marker-Check| DSH_CORE
+
+    classDef own fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
+    classDef fund fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
+    classDef ref fill:#fff3e0,stroke:#ef6c00,stroke-dasharray:5 5
+    classDef gw fill:#f3e5f5,stroke:#7b1fa2
+    class A_CORE,A_MEM,A_PROF,A_SCRIPTS own
+    class DSH_CORE,DSH_SKILL,DSH_LLM,DSH_HEADLESS,DSH_SPILL fund
+    class AUG,LAR ref
+    class G_ROUTER,G_OAI gw

@@ -1,0 +1,45 @@
+flowchart TB
+    subgraph SurfaceLayer["Schicht 1 — Surfaces (austauschbar)"]
+        S_OLARES["Olares-Integration: App, Chart, Entrance"]
+        S_WEB["Web-Surface: dsh-web, Chat, Sessions"]
+        S_HEAD["Headless: One-shot, NDJSON (Phase 1)"]
+        S_VSCODE["VS Code Adapter (Phase 5)"]
+        S_EMB["Embedded ARM64 lean (Phase 5)"]
+        S_MOB["Mobile/Desktop: Android, Win, macOS"]
+    end
+
+    subgraph EngineLayer["Schicht 2 — Engine: dsh (gepinnte Version)"]
+        E_AGENT["Agent-Loop: Turns, Tool-Calls"]
+        E_SESS["Sessions und Hooks"]
+        E_SBX["Sandbox: Workspace-Grenzen"]
+        E_SKILLFS["Skill-Filesystem: Katalog, Hot-Reload"]
+        E_LLM["LLM-Provider: pi-ai, env-gesteuert"]
+    end
+
+    subgraph PkgLayer["Schicht 3 — Eigene Pakete (Augmentares)"]
+        P_MEM["packages/memory: 2x2, Index, Suche"]
+        P_SKILL["packages/skills: Format, Promotion"]
+        P_REFL["packages/reflection: Session-Verdichtung"]
+        P_PROMPT["packages/prompts: Bibliothek"]
+        P_PLAT["packages/platform: Olares-Adapter isoliert"]
+    end
+
+    S_OLARES -->|Adapter/IPC| E_AGENT
+    S_WEB -->|Adapter/IPC| E_AGENT
+    S_HEAD -->|Adapter/IPC| E_AGENT
+    S_VSCODE -.->|Adapter/IPC, später| E_AGENT
+    S_EMB -.->|Headless-Kern, später| E_AGENT
+    S_MOB -.->|nur Surface, später| E_AGENT
+
+    E_AGENT -.->|Tools| P_MEM
+    E_AGENT -.->|Tools| P_SKILL
+    E_SESS -.->|Hook| P_REFL
+    E_SKILLFS -.->|Katalog| P_SKILL
+    P_PLAT -.->|Adapter| E_AGENT
+
+    classDef surf fill:#e3f2fd,stroke:#1565c0
+    classDef eng fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
+    classDef pkg fill:#fff8e1,stroke:#f9a825
+    class S_OLARES,S_WEB,S_HEAD,S_VSCODE,S_EMB,S_MOB surf
+    class E_AGENT,E_SESS,E_SBX,E_SKILLFS,E_LLM eng
+    class P_MEM,P_SKILL,P_REFL,P_PROMPT,P_PLAT pkg

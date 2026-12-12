@@ -1,0 +1,34 @@
+sequenceDiagram
+    participant U as User / Surface
+    participant H as Augmentares Engine
+    participant D as dsh Sessions+Sandbox
+    participant L as LLM Gateway
+    participant FS as Dateisystem
+    participant R as Reflexion
+
+    U->>H: Task (cwd = Projektverzeichnis)
+    H->>H: Projekt-Root bestimmen (naechster .git-Vorfahre)
+    H->>H: Scopes mounten: global + user + project
+    H->>FS: Gedächtnis-Index lesen (abgeleitet)
+    H->>D: Session starten (cwd-aware)
+    D->>H: Skill-Katalog rendern (Name + Beschreibung)
+    H->>L: Prompt + Katalog + Index-Auszug
+    loop Turn-basiert
+        L-->>H: Tool-Call (z. B. run_script)
+        H->>H: Sandbox-Check: Workspace-Grenze + Approval
+        H->>H: Dry-Run bei Side-Effects
+        alt erlaubt
+            H->>FS: Skript ausführen (deterministisch)
+            FS-->>H: Ergebnis (ggf. Spill)
+        else verboten
+            H-->>L: Tool-Fehler, Session stabil
+        end
+        H->>L: Ergebnis an LLM
+    end
+    L-->>U: Finale Antwort
+    U->>H: Session-Ende
+    H->>R: Reflexions-Hook: Transkript verdichten
+    R->>R: Fakten/Skripte von Entscheidungen trennen
+    R->>FS: Einträge lokal ablegen (scope x type)
+    R->>FS: Index regenerieren
+    R-->>H: Promotions-Kandidaten vorschlagen

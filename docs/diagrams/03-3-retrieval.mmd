@@ -1,0 +1,35 @@
+flowchart LR
+    Q["Query / Task"]
+
+    subgraph L1["Layer 1 — immer aktiv (deterministisch)"]
+        IDX2["Index: Name, Scope, Beschreibung, Tags"]
+        GREP["grep über MD-Bodies (LLM-agnostisch)"]
+    end
+
+    subgraph PD["Progressive Disclosure"]
+        HIT["Treffer: nur Metadaten"]
+        LOAD["Volltext laden (gezielt)"]
+        CTX["Kontext im Prompt (Plain Text)"]
+    end
+
+    subgraph L2["Layer 2 — optional, austauschbar"]
+        VEC["Vektor-Backend: OpenViking, Mem0, Letta, Zep"]
+        HIT2["Ergebnisse"]
+    end
+
+    Q --> IDX2
+    IDX2 --> GREP
+    GREP --> HIT
+    HIT -->|passend| LOAD
+    LOAD --> CTX
+    Q -.->|opt-in| VEC
+    VEC -.->|gleiche Schnittstelle| HIT2
+    HIT2 -.-> LOAD
+
+    classDef query fill:#e3f2fd,stroke:#1565c0
+    classDef layer fill:#e8f5e9,stroke:#2e7d32
+    classDef pd fill:#fff8e1,stroke:#f9a825
+    class Q query
+    class IDX2,GREP layer
+    class HIT,LOAD,CTX pd
+    class VEC,HIT2 layer

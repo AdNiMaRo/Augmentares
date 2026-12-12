@@ -1,0 +1,42 @@
+flowchart LR
+    subgraph Types["Typ-Achse (deklarativ / episodisch)"]
+        T_FACT["fact: Fakten, nachschlagbar"]
+        T_PREF["preference: Vorlieben, nachschlagbar"]
+        T_EXP["experience: Erfahrungen, begründend"]
+        T_DEC["decision: Entscheidungen, begründend"]
+    end
+
+    subgraph Scopes["Scope-Achse (parallele Dimensionen)"]
+        SC_GLOBAL["global: für alle User, ~/.augmentares/global/"]
+        SC_USER["user: Vorlieben und privat, ~/.augmentares/user/"]
+        SC_PROJ["project: Projekt-Wissen, projekt/.augmentares/"]
+    end
+
+    subgraph Matrix["2x2 mit parallelen Scopes"]
+        M1["global x fact: API-Signaturen"]
+        M2["global x decision: Konventionen"]
+        M3["user x preference: Coding-Stil"]
+        M4["user x experience: typische Fehler"]
+        M5["project x fact: Modul-Landkarte"]
+        M6["project x decision: ADR-Kontext"]
+    end
+
+    SC_GLOBAL --> M1
+    SC_GLOBAL --> M2
+    SC_USER --> M3
+    SC_USER --> M4
+    SC_PROJ --> M5
+    SC_PROJ --> M6
+    T_FACT --> M1
+    T_FACT --> M5
+    T_PREF --> M3
+    T_EXP --> M4
+    T_DEC --> M2
+    T_DEC --> M6
+
+    classDef scope fill:#e3f2fd,stroke:#1565c0
+    classDef type fill:#e8f5e9,stroke:#2e7d32
+    classDef cell fill:#fff8e1,stroke:#f9a825
+    class SC_GLOBAL,SC_USER,SC_PROJ scope
+    class T_FACT,T_PREF,T_EXP,T_DEC type
+    class M1,M2,M3,M4,M5,M6 cell

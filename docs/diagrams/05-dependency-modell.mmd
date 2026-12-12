@@ -1,0 +1,31 @@
+flowchart LR
+    subgraph Upstream["dsh upstream (deepseek-ai/deepseek-harness)"]
+        UP["486 MB, 250+ Pakete, tägliche Pushes, npm-Releases"]
+    end
+
+    subgraph Aug["Augmentares"]
+        PIN["Exakt gepinnt: 0.3.0-alpha.1 (kein ^)"]
+        PATCH["Marker-basierte Patches: patches/, postinstall"]
+        MARK["Marker-Check: fehlt = Build stoppt laut"]
+    end
+
+    subgraph Fork["Voller Fork — verworfen"]
+        MERGE["Permanente Merge-Last (486 MB, täglich)"]
+    end
+
+    BUILD["Build grün"]
+    ABORT["Build stoppt (FEHLER): Patch re-basen"]
+
+    UP -->|npm install| PIN
+    PIN --> PATCH
+    PATCH --> MARK
+    MARK -->|ok| BUILD
+    MARK -->|fehlt| ABORT
+    UP -.->|verworfen| MERGE
+
+    classDef up fill:#f3e5f5,stroke:#7b1fa2
+    classDef aug fill:#e8f5e9,stroke:#2e7d32
+    classDef bad fill:#ffebee,stroke:#c62828
+    class UP up
+    class PIN,PATCH,MARK aug
+    class MERGE bad

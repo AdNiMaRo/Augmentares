@@ -1,0 +1,15 @@
+flowchart LR
+    P0["Phase 0 Setup: Repo, Lizenz, Pin (erledigt)"]
+    P1["Phase 1 Harness-Kern: Headless, E2E (erledigt)"]
+    P2["Phase 2 Gedächtnis: 2x2, Index, Reflexion"]
+    P3["Phase 3 Promotion: Queue, Prompts"]
+    P4["Phase 4 Surfaces: Olares, Web, ARM"]
+    P5["Phase 5 Spätkandidaten: Voice, VS Code, Mobile"]
+    P0 --> P1 --> P2 --> P3 --> P4 --> P5
+
+    classDef done fill:#e8f5e9,stroke:#2e7d32
+    classDef next fill:#fff8e1,stroke:#f9a825,stroke-width:2px
+    classDef plan fill:#e3f2fd,stroke:#1565c0
+    class P0,P1 done
+    class P2 next
+    class P3,P4,P5 plan

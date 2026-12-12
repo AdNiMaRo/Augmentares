@@ -41,7 +41,7 @@ Legende Quellen: **A** = Augmentor Agent (Konzept-Referenz, kein Code übernomme
 
 ## Plattformen & Deployment
 
-- `[gesammelt]` **Olares-Integration**: App-Modell wie Lares (Chart, Entrance, Router-Auth, App-Identity). `[offen]` Q8: „Olares One" = OS oder Hardware-Gerät?
+- `[gesammelt]` **Olares-Integration**: App-Modell wie Lares (Chart, Entrance, Router-Auth, App-Identity). Q8 geklärt (2026-11-12): „Olares One" = Olares-OS-App, nicht Hardware-Gerät.
 - `[gesammelt]` **Standalone-App**: Web-Surface (dsh-web) + Headless; eigene Model-Endpoint-Konfiguration wie bei Augmentor.
 - `[gesammelt]` **Android / Windows / macOS später** (???): nur als Surface + Adapter, nie Kern-Fork (D3).
 - `[gesammelt]` **Agilex 5 HPS** (dual A76 + dual A55, Linux/Zephyr): Embedded-Kandidat. Konsequenzen: Node läuft; kein Docker; LLM extern via Router; RAM ist die Grenze → Dependency-Lean-Disziplin (Plan-Regel 5); Retrieval Layer 1 (grep) als Default.

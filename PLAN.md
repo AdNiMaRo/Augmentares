@@ -133,15 +133,15 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 
 ### Phase 2 — Gedächtnis-Schicht (2×2)
 
-- [ ] Storage-Layout: `~/.augmentares/global/` + `<projekt>/.augmentares/` (opt-in per Config, default gitignore) — **ein Eintrag = eine `*.md` mit YAML-Frontmatter** (`scope`, `type`, `tags`, `created`, `promoted`), analog zum dsh-Skill-Format (`SKILL.md` + frontmatter, von `dsh-skill-filesystem` geparst)
-- [ ] Ablage-Matrix: Fakten/Tools (deklarativ) vs. Erfahrungen/Entscheidungen (episodisch/argumentativ), je global/projekt
-- [ ] **Scope-Modell user-axis-fähig (Constraint 2026-11-12, kein Multi-User-Bau):** `scope` deckt **global / user / projekt** als **parallele Dimensionen** ab (koexistieren, kein striakter Baum). Global = für alle User geteilt; **user = User-Vorlieben + privates Wissen** (der User ist ein „projekt-artiger" Scope — auch single-user trennt „meine Vorlieben/privat" sinnvoll von global/projekt); projekt = Projekt-Wissen. Ein Eintrag gehört zu einem Scope; **Kombinationen möglich** (z. B. user+projekt = „mein Wissen über dieses Projekt"). Retrieval mount die aktiven Scopes (global + user + projekt), Specificity-Reihenfolge projekt > user > global bei Konflikten. Jetzt **kein** Multi-User (keine User-Auth/Rechte/IDs), aber Scope so schneiden, dass Multi-User später **Erweiterung statt Refactor** ist (User als Namespace, z. B. `~/.augmentares/users/<id>/`).
-- [ ] **Abgeleiteter Index** (Build-Artefakt, regeneriert durch Reflexion; niemals Hand-Pflege)
-- [ ] Tools: `search_memory`, `load_skill` (gestuftes Nachladen: Index → Volltext)
-- [ ] **Retrieval-Layer-Design:** Layer 1 = FS-Index + grep (immer, deterministisch); Layer 2 = Vektor-Backend (opt-in extern)
-- [ ] End-of-Session-Reflexion-Hook: verdichtet Transkript, trennt neue Fakten/Skripte von Entscheidungen/Erfahrungen, legt lokal ab
-- [ ] ADR-0003 ist entschieden (D6/Q3): **local-first + sauberes Adapter-Interface** — das Interface so bauen, dass Backends (lokal → OpenViking via `dsh-openviking` → anderes) ohne Änderung des Storage-Formats getauscht werden können
-- [ ] Test: Retrieval-Fixtures (Index-Treffer, Isolation fremder Projekte, Promotions-Kandidaten-Erkennung)
+- [x] Storage-Layout: `~/.augmentares/{global,user}/` + `<projekt>/.augmentares/` — **ein Eintrag = eine `*.md` mit YAML-Frontmatter** (`name`, `description`, `type`, `scope`, `tags`, `created`, `promoted`), skill-kompatibel zum dsh-Format. Implementiert in `@augmentares/memory` (`roots.ts`, `parse.ts`, `scan.ts`). Standard: `docs/memory-standard.md`.
+- [x] Ablage-Matrix: Fakten/Tools (deklarativ: `fact`, `preference`) vs. Erfahrungen/Entscheidungen (episodisch: `experience`, `decision`), je Scope. Schema in `types.ts`.
+- [x] **Scope-Modell user-axis-fähig (parallele Dimensionen global/user/projekt):** in `types.ts`/`roots.ts` gebaut; Specificity-Merge projekt > user > global; Multi-User-Namespace (`users/<id>/`) als künftige Extension vorbereitet, jetzt kein Bau (keine Auth/Rechte/IDs).
+- [x] **Abgeleiteter Index** (Build-Artefakt, regeneriert durch Reflexion; niemals Hand-Pflege): `build-index.ts` + `scripts/build-memory-index.mjs` (nach Specificity sortiert).
+- [x] **Retrieval Layer 1** (FS-Index + deterministische Suche): `search.ts` + `scripts/search-memory.mjs`. Layer 2 (Vektor) = opt-in Adapter-Interface (ADR-0003), noch nicht implementiert.
+- [x] Test: Retrieval-Fixtures — `scripts/test-memory.mjs`, **20/20 grün** (Index-Treffer, Fremdprojekt-Isolation, Promotions-Kandidaten, Scope-Ableitung, Parse-Fehler).
+- [x] ADR-0003 (local-first + Adapter-Interface): Substrat ist local-first (FS + JSON); Layer-2-Adapter-Interface ist die Nahtstelle (Backend tauschbar, Storage-Format bleibt).
+- [ ] **Tools (dsh-Integration):** `search_memory`-Tool + Memory-Provider (memory-as-skills für `load_skill`). Substrat steht (`@augmentares/memory`); offen sind das dsh-Plugin (cordis-`apply`) + Mounting in das Profil. *Nächster Teilschritt.*
+- [ ] End-of-Session-Reflexion-Hook: verdichtet Transkript → Memory-Einträge, trennt Fakten/Skripte von Entscheidungen/Erfahrungen, legt lokal ab. *Nächster Teilschritt.*
 
 ### Phase 3 — Promotion & Prompt-Bibliothek
 

@@ -1,0 +1,14 @@
+{
+  "name": "@augmentares/memory",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Augmentares 2×2 memory layer: file-first store (global/user/project scopes), frontmatter entries, derived index, Layer-1 search.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
+  }
+}

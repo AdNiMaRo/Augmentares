@@ -12,49 +12,49 @@ Diese Dokumentation visualisiert das Gesamtgefüge: importierte Projekte, Archit
 Augmentares steht auf **dsh** (gepinnte npm-Dependency) und übernimmt **ausschließlich Konzepte** aus Lares und Augmentor — keinen Code. LLM-Gateways sind austauschbar (OpenAI-kompatibel).
 
 ```mermaid
-graph TB
+flowchart TB
     subgraph Augmentares["Augmentares (eigenes Repo)"]
-        A_CORE["<b>packages/core</b><br/>Harness-Kern · ADR-Abgrenzung"]
-        A_MEM["<b>packages/memory</b><br/>2×2-Gedächtnis-Schicht"]
-        A_PROF["<b>profiles/augmentares</b><br/>cordis.patch.yml<br/>Env-gesteuertes LLM-Routing"]
-        A_SCRIPTS["<b>scripts/</b><br/>setup-profile · e2e-headless<br/>build-skill-index · apply-vendor-patches"]
+        A_CORE["packages/core: Harness-Kern"]
+        A_MEM["packages/memory: 2x2-Gedächtnis"]
+        A_PROF["profiles/augmentares: cordis.patch.yml, LLM-Routing per Env"]
+        A_SCRIPTS["scripts/: setup, E2E, Index, Patches"]
     end
 
-    subgraph DSH["deepseek-harness (dsh) — Fundament · MIT"]
-        DSH_CORE["<b>@deepseek-ai/dsh</b> 0.3.0-alpha.1<br/>Engine: Sessions · Tools · Sandbox · Hooks"]
-        DSH_SKILL["<b>dsh-skill-filesystem</b><br/>SKILL.md-Format · Roots 100–500 · Hot-Reload"]
-        DSH_LLM["<b>dsh-llm-pi-ai</b><br/>Multi-Provider (OpenAI-compatible)"]
-        DSH_HEADLESS["<b>dsh-headless</b><br/>One-shot Runner · NDJSON-Events"]
-        DSH_SPILL["<b>dsh-spill / compaction</b><br/>Context Offloading"]
+    subgraph DSH["deepseek-harness (dsh) — Fundament, MIT"]
+        DSH_CORE["@deepseek-ai/dsh 0.3.0-alpha.1: Engine"]
+        DSH_SKILL["dsh-skill-filesystem: SKILL.md, Roots 100-500"]
+        DSH_LLM["dsh-llm-pi-ai: OpenAI-kompatibel"]
+        DSH_HEADLESS["dsh-headless: One-shot, NDJSON"]
+        DSH_SPILL["dsh-spill/compaction: Offloading"]
     end
 
-    subgraph Ref_Aug["Augmentor Agent — Konzept-Referenz"]
-        AUG["Engine-Adapter-Muster (D3)<br/>Feature-Inventar · Prompt-Bibliothek<br/>Dual Memory · Branch/Edit · Steering"]
+    subgraph RefAug["Augmentor Agent — Konzept-Referenz"]
+        AUG["Engine-Adapter-Muster, Feature-Inventar, Prompt-Bibliothek"]
     end
 
-    subgraph Ref_Lares["Lares — Produktmodell"]
-        LAR["Olares-App-Modell<br/>Chart · Entrance · Router-Auth<br/>Marker-basierte Vendor-Patches"]
+    subgraph RefLares["Lares — Produktmodell"]
+        LAR["Olares-App-Modell: Chart, Entrance, Router-Auth"]
     end
 
     subgraph Gateways["LLM-Gateways (austauschbar)"]
-        G_ROUTER["Olares Router<br/>http://127.0.0.1:8080/llm/v1"]
-        G_OAI["OpenAI-kompatible Endpunkte<br/>vLLM · Ollama · DeepSeek · Cloud"]
+        G_ROUTER["Olares Router: 127.0.0.1:8080/llm/v1"]
+        G_OAI["OpenAI-kompatibel: vLLM, Ollama, DeepSeek"]
     end
 
-    DSH_CORE -->|gepinnte Dependency<br/>exakt 0.3.0-alpha.1| A_CORE
-    DSH_SKILL -.->|Format adoptiert<br/>SKILL.md + Frontmatter| A_MEM
+    DSH_CORE -->|gepinnte Dependency| A_CORE
+    DSH_SKILL -.->|Format adoptiert| A_MEM
     DSH_HEADLESS -->|Template-Basis| A_PROF
     DSH_LLM -->|Provider-Route| A_PROF
-    DSH_SPILL -.->|gemountet, Tuning Phase 2| A_CORE
+    DSH_SPILL -.->|gemountet| A_CORE
 
-    AUG -.->|nur Konzepte +<br/>Dokumentationsmuster| A_CORE
-    LAR -.->|nur Architektur-Muster<br/>kein Code| A_CORE
+    AUG -.->|nur Konzepte| A_CORE
+    LAR -.->|nur Muster| A_CORE
 
-    A_PROF -->|OpenAI-compatible API| G_ROUTER
-    A_PROF -->|OpenAI-compatible API| G_OAI
+    A_PROF -->|OpenAI-API| G_ROUTER
+    A_PROF -->|OpenAI-API| G_OAI
 
-    A_SCRIPTS -.->|installiert Patch-Layer| A_PROF
-    A_SCRIPTS -.->|prüft Marker laut| DSH_CORE
+    A_SCRIPTS -.->|installiert Patch| A_PROF
+    A_SCRIPTS -.->|Marker-Check| DSH_CORE
 
     classDef own fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
     classDef fund fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
@@ -78,44 +78,44 @@ graph TB
 Drei Schichten, strikt getrennt. **Regel 1: Der Kern kennt keine Plattform.** Jede Oberfläche ist ein schmaler Adapter; Plattform-Spezifisches lebt nur in `packages/platform/*`.
 
 ```mermaid
-graph TB
+flowchart TB
     subgraph SurfaceLayer["Schicht 1 — Surfaces (austauschbar)"]
-        S_OLARES["<b>Olares-Integration</b><br/>App · Chart · Entrance<br/>Router-Auth · App-Identity"]
-        S_WEB["<b>Web-Surface</b><br/>dsh-web-Basis<br/>Chat · Sessions · Settings"]
-        S_HEAD["<b>Headless</b><br/>One-shot · NDJSON<br/>✅ Phase 1 umgesetzt"]
-        S_VSCODE["<b>VS Code</b><br/>Adapter · Phase 5"]
-        S_EMB["<b>Embedded</b><br/>ARM64 Linux lean<br/>Agilex 5 HPS · Phase 5"]
-        S_MOB["<b>Mobile / Desktop</b><br/>Android · Win · macOS<br/>nur Surface, nie Kern-Fork"]
+        S_OLARES["Olares-Integration: App, Chart, Entrance"]
+        S_WEB["Web-Surface: dsh-web, Chat, Sessions"]
+        S_HEAD["Headless: One-shot, NDJSON (Phase 1)"]
+        S_VSCODE["VS Code Adapter (Phase 5)"]
+        S_EMB["Embedded ARM64 lean (Phase 5)"]
+        S_MOB["Mobile/Desktop: Android, Win, macOS"]
     end
 
     subgraph EngineLayer["Schicht 2 — Engine: dsh (gepinnte Version)"]
-        E_AGENT["<b>Agent-Loop</b><br/>Turns · Tool-Calls · Streaming"]
-        E_SESS["<b>Sessions · Hooks</b><br/>Lifecycle · Approval-Policy"]
-        E_SBX["<b>Sandbox</b><br/>Workspace-Schreibgrenzen"]
-        E_SKILLFS["<b>Skill-Filesystem</b><br/>Katalog-Rendering · Hot-Reload"]
-        E_LLM["<b>LLM-Provider</b><br/>dsh-llm-pi-ai · env-gesteuert"]
+        E_AGENT["Agent-Loop: Turns, Tool-Calls"]
+        E_SESS["Sessions und Hooks"]
+        E_SBX["Sandbox: Workspace-Grenzen"]
+        E_SKILLFS["Skill-Filesystem: Katalog, Hot-Reload"]
+        E_LLM["LLM-Provider: pi-ai, env-gesteuert"]
     end
 
     subgraph PkgLayer["Schicht 3 — Eigene Pakete (Augmentares)"]
-        P_MEM["<b>packages/memory</b> Phase 2 (WIP)<br/>2×2-Gedächtnis · abgeleiteter Index<br/>search_memory · load_skill"]
-        P_SKILL["<b>packages/skills</b> · Phase 2/3<br/>Format · Promotion-Queue"]
-        P_REFL["<b>packages/reflection</b> · Phase 2<br/>End-of-Session-Verdichtung"]
-        P_PROMPT["<b>packages/prompts</b> · Phase 3<br/>Prompt-Bibliothek"]
-        P_PLAT["<b>packages/platform/*</b><br/>Olares-Adapter u. a. (isoliert!)"]
+        P_MEM["packages/memory: 2x2, Index, Suche"]
+        P_SKILL["packages/skills: Format, Promotion"]
+        P_REFL["packages/reflection: Session-Verdichtung"]
+        P_PROMPT["packages/prompts: Bibliothek"]
+        P_PLAT["packages/platform: Olares-Adapter isoliert"]
     end
 
-    S_OLARES -->|Adapter / IPC| EngineLayer
-    S_WEB -->|Adapter / IPC| EngineLayer
-    S_HEAD -->|Adapter / IPC| EngineLayer
-    S_VSCODE -.->|Adapter / IPC · später| EngineLayer
-    S_EMB -.->|Headless-Kern · später| EngineLayer
-    S_MOB -.->|nur Surface · später| EngineLayer
+    S_OLARES -->|Adapter/IPC| E_AGENT
+    S_WEB -->|Adapter/IPC| E_AGENT
+    S_HEAD -->|Adapter/IPC| E_AGENT
+    S_VSCODE -.->|Adapter/IPC, später| E_AGENT
+    S_EMB -.->|Headless-Kern, später| E_AGENT
+    S_MOB -.->|nur Surface, später| E_AGENT
 
     E_AGENT -.->|Tools| P_MEM
     E_AGENT -.->|Tools| P_SKILL
     E_SESS -.->|Hook| P_REFL
     E_SKILLFS -.->|Katalog| P_SKILL
-    P_PLAT -.->|Adapter-Schnittstelle| EngineLayer
+    P_PLAT -.->|Adapter| E_AGENT
 
     classDef surf fill:#e3f2fd,stroke:#1565c0
     classDef eng fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
@@ -143,39 +143,44 @@ Kernidee: **Skript-Wiederverwendung statt Token-Ketten.** Wiederkehrende Operati
 
 ### 3.1 Matrix: Scope × Typ
 
-Die Scope-Achse wurde am 2026-11-12 verallgemeinert: **global / user / projekt** als parallele Dimensionen (Management-Entscheidung: kein strikter Baum; Specificity gewinnt bei Konflikten).
+Die Scope-Achse wurde am 2026-11-12 verallgemeinert: **global / user / projekt** als parallele Dimensionen (kein strikter Baum; Specificity gewinnt bei Konflikten).
 
 ```mermaid
-graph LR
-    subgraph Types["Typ-Achse (deklarativ ↔ episodisch)"]
-        T_FACT["<b>fact</b><br/>Fakten · Tabellen<br/>nachschlagbar"]
-        T_PREF["<b>preference</b><br/>Vorlieben · Konventionen<br/>nachschlagbar"]
-        T_EXP["<b>experience</b><br/>Erfahrungen · Beobachtungen<br/>begründend"]
-        T_DEC["<b>decision</b><br/>Entscheidungen · Begründungen<br/>begründend"]
+flowchart LR
+    subgraph Types["Typ-Achse (deklarativ / episodisch)"]
+        T_FACT["fact: Fakten, nachschlagbar"]
+        T_PREF["preference: Vorlieben, nachschlagbar"]
+        T_EXP["experience: Erfahrungen, begründend"]
+        T_DEC["decision: Entscheidungen, begründend"]
     end
 
     subgraph Scopes["Scope-Achse (parallele Dimensionen)"]
-        SC_GLOBAL["<b>global</b><br/>für alle geteilt<br/>~/.augmentares/global/"]
-        SC_USER["<b>user</b><br/>Vorlieben + privat<br/>~/.augmentares/user/"]
-        SC_PROJ["<b>project</b><br/>Projekt-Wissen<br/>&lt;projekt&gt;/.augmentares/"]
+        SC_GLOBAL["global: für alle User, ~/.augmentares/global/"]
+        SC_USER["user: Vorlieben und privat, ~/.augmentares/user/"]
+        SC_PROJ["project: Projekt-Wissen, projekt/.augmentares/"]
     end
 
-    subgraph Matrix["2×2 (× parallele Scopes)"]
-        M1["global × fact<br/>z. B. API-Signaturen"]
-        M2["global × decision<br/>z. B. Architektur-Konvention"]
-        M3["user × preference<br/>z. B. Coding-Stil"]
-        M4["user × experience<br/>z. B. wiederkehrende Fehler"]
-        M5["project × fact<br/>z. B. Modul-Landkarte"]
-        M6["project × decision<br/>z. B. ADR-Kontext"]
+    subgraph Matrix["2x2 mit parallelen Scopes"]
+        M1["global x fact: API-Signaturen"]
+        M2["global x decision: Konventionen"]
+        M3["user x preference: Coding-Stil"]
+        M4["user x experience: typische Fehler"]
+        M5["project x fact: Modul-Landkarte"]
+        M6["project x decision: ADR-Kontext"]
     end
 
-    SC_GLOBAL --> M1 & M2
-    SC_USER --> M3 & M4
-    SC_PROJ --> M5 & M6
-    T_FACT --> M1 & M5
+    SC_GLOBAL --> M1
+    SC_GLOBAL --> M2
+    SC_USER --> M3
+    SC_USER --> M4
+    SC_PROJ --> M5
+    SC_PROJ --> M6
+    T_FACT --> M1
+    T_FACT --> M5
     T_PREF --> M3
     T_EXP --> M4
-    T_DEC --> M2 & M6
+    T_DEC --> M2
+    T_DEC --> M6
 
     classDef scope fill:#e3f2fd,stroke:#1565c0
     classDef type fill:#e8f5e9,stroke:#2e7d32
@@ -193,25 +198,27 @@ Ein Eintrag = eine `*.md`-Datei mit YAML-Frontmatter. Git-Diffs funktionieren na
 
 ```mermaid
 flowchart TB
-    subgraph Home["$AUGMENTARES_HOME oder ~/.augmentares/"]
-        G["<b>global/</b><br/>für alle User geteilt"]
-        U["<b>user/</b><br/>Vorlieben · Privates<br/>später: users/&lt;id&gt;/ (Multi-User)"]
+    subgraph Home["AUGMENTARES_HOME oder ~/.augmentares/"]
+        G["global/: geteilt für alle"]
+        U["user/: Vorlieben, privat, später users/ID/"]
     end
-    subgraph Proj["&lt;projectRoot&gt;/.augmentares/  (opt-in, default gitignore)"]
-        P["<b>*.md</b><br/>Projekt-Einträge<br/>scope: project"]
-        P_SKILL["<b>skills/</b><br/>projekt-lokale Skills<br/>(Phase 2)"]
+    subgraph Proj["Projekt: .augmentares/ (opt-in, gitignore)"]
+        P["Einträge: *.md mit Frontmatter"]
+        P_SKILL["skills/: lokale Skills (Phase 2)"]
     end
-    subgraph DSH["dsh-native Skill-Roots (Phase 1, aktiv)"]
-        R100["Rang 100 — &lt;root&gt;/.dsh/skills"]
-        R200["Rang 200 — &lt;root&gt;/.agents/skills"]
-        R400["Rang 400 — $DSH_HOME/skills"]
-        R500["Rang 500 — ~/.agents/skills"]
+    subgraph DSHRoots["dsh-native Skill-Roots (Phase 1, aktiv)"]
+        R100["Rang 100: projectRoot/.dsh/skills"]
+        R200["Rang 200: projectRoot/.agents/skills"]
+        R400["Rang 400: DSH_HOME/skills"]
+        R500["Rang 500: ~/.agents/skills"]
     end
 
-    ENTRY["<b>Eintrag = eine Datei</b><br/>Frontmatter: name · description · type<br/>optional: scope · tags · created · promoted<br/>Body: Markdown"]
-    ENTRY -.-> G & U & P
+    ENTRY["Eintrag = eine Datei: name, description, type, optional scope/tags"]
+    IDX["Abgeleiteter Index (JSON): Build-Artefakt, nie Handpflege"]
 
-    IDX["<b>Abgeleiteter Index</b> (JSON)<br/>Name · Scope · Beschreibung · Pfade<br/>Build-Artefakt — nie Hand-Pflege<br/>regeneriert durch Reflexion"]
+    ENTRY -.-> G
+    ENTRY -.-> U
+    ENTRY -.-> P
     IDX -.-> ENTRY
 
     classDef home fill:#e3f2fd,stroke:#1565c0
@@ -228,30 +235,32 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Q["<b>Query / Task</b><br/>Agent stellt Frage"]
+    Q["Query / Task"]
 
     subgraph L1["Layer 1 — immer aktiv (deterministisch)"]
-        IDX2["<b>Index</b><br/>kompakt: Name · Scope<br/>Beschreibung · Tags"]
-        GREP["<b>grep</b><br/>über MD-Bodies<br/>LLM-agnostisch"]
+        IDX2["Index: Name, Scope, Beschreibung, Tags"]
+        GREP["grep über MD-Bodies (LLM-agnostisch)"]
     end
 
     subgraph PD["Progressive Disclosure"]
-        HIT["<b>Treffer-Liste</b><br/>nur Metadaten<br/>name · description · scope"]
-        LOAD["<b>load_skill / Volltext</b><br/>nur bei Bedarf<br/>gezielt nachladen"]
+        HIT["Treffer: nur Metadaten"]
+        LOAD["Volltext laden (gezielt)"]
+        CTX["Kontext im Prompt (Plain Text)"]
     end
 
     subgraph L2["Layer 2 — optional, austauschbar"]
-        VEC["<b>Vektor-Backend</b><br/>OpenViking via dsh-openviking<br/>Mem0 · Letta · Zep<br/>hinter Adapter-Interface"]
+        VEC["Vektor-Backend: OpenViking, Mem0, Letta, Zep"]
+        HIT2["Ergebnisse"]
     end
 
     Q --> IDX2
     IDX2 --> GREP
     GREP --> HIT
     HIT -->|passend| LOAD
-    LOAD -->|Kontext| CTX["<b>Kontext</b><br/>Volltext im Prompt<br/>kein RAG-Format-Zwang"]
-    Q -.->|opt-in: semantischer Recall| VEC
-    VEC -.->|gleiche Schnittstelle| HIt2["Ergebnisse<br/>(Plain Text)"]
-    HIt2 -.-> LOAD
+    LOAD --> CTX
+    Q -.->|opt-in| VEC
+    VEC -.->|gleiche Schnittstelle| HIT2
+    HIT2 -.-> LOAD
 
     classDef query fill:#e3f2fd,stroke:#1565c0
     classDef layer fill:#e8f5e9,stroke:#2e7d32
@@ -259,7 +268,7 @@ flowchart LR
     class Q query
     class IDX2,GREP layer
     class HIT,LOAD,CTX pd
-    class VEC layer
+    class VEC,HIT2 layer
 ```
 
 **Prinzipien:** Layer 1 (Index + grep) ist bei Hunderten bis tausenden Einträgen millesekunden-schnell, deterministisch und braucht **kein Embedding-Modell** — voll embedded-tauglich. Layer 2 (Vektor) ist hinter demselben Adapter-Interface austauschbar, ohne das Storage-Format anzurühren; auf Embedded tendenziell deaktiviert (ADR-0003). RAG-Output ist Plain Text → jeder LLM funktioniert.
@@ -271,29 +280,31 @@ Ein Skill ist eine **wiederverwendbare Operation**: Skript + Metadaten + Beschre
 ```mermaid
 flowchart TB
     subgraph SkillFile["SKILL.md (Frontmatter + Body)"]
-        FM["<b>Frontmatter</b><br/>name (kebab-case) · description (Pflicht)<br/>whenToUse<br/>metadata.augmentares:<br/>· scope: project | global<br/>· params: { name, type, required }<br/>· dryRun: Flag-Konvention"]
-        BODY["<b>Body</b><br/>## Was dieses Skill tut<br/>## Aufruf (bash scripts/&lt;name&gt;.sh …)<br/>## Nebenwirkung"]
-        FM --> BODY
+        FM["Frontmatter: name, description, scope, params, dryRun"]
+        BODY["Body: Zweck, Aufruf (scripts/NAME.sh), Nebenwirkung"]
     end
 
-    CONV["<b>Konventionen</b><br/>1. Dry-Run zuerst (Nebenwirkungen)<br/>2. Params dokumentieren (→ Review)<br/>3. scope: project (Default) | global<br/>4. Ein Skill = eine Operation"]
+    CONV["Konventionen: Dry-Run zuerst, Params dokumentieren, ein Skill = eine Operation"]
 
-    subgraph Roots["Skill-Roots (dsh-native, Ränge)"]
-        RT100["<b>100</b> &lt;projectRoot&gt;/.dsh/skills"]
-        RT200["<b>200</b> &lt;projectRoot&gt;/.agents/skills"]
-        RT400["<b>400</b> $DSH_HOME/skills"]
-        RT500["<b>500</b> ~/.agents/skills"]
+    subgraph Roots["Skill-Roots (dsh-native Ränge)"]
+        RT100["100: projectRoot/.dsh/skills"]
+        RT200["200: projectRoot/.agents/skills"]
+        RT400["400: DSH_HOME/skills"]
+        RT500["500: ~/.agents/skills"]
     end
 
-    SkillFile --> CONV
-    CONV --> RT100
-    RT100 --> CAT["<b>Skill-Katalog</b><br/>dsh-tool-skill rendert<br/>Name + Beschreibung in Prompt<br/>Watch: Hot-Reload ohne Neustart"]
+    CAT["Skill-Katalog: Name+Beschreibung im Prompt, Hot-Reload"]
+    PR["projectRoot: nächster .git-Vorfahre, sonst cwd"]
+
+    FM --> BODY
+    BODY -.-> CONV
+    CONV -.-> CAT
+    RT100 --> CAT
     RT200 --> CAT
     RT400 --> CAT
     RT500 --> CAT
-
-    PR["<b>projectRoot</b> = nächster .git-Vorfahr<br/>sonst cwd (wie dsh-skill-filesystem)"]
-    PR --> RT100 & RT200
+    PR --> RT100
+    PR --> RT200
 
     classDef file fill:#fff8e1,stroke:#f9a825,stroke-width:2px
     classDef conv fill:#e8f5e9,stroke:#2e7d32
@@ -358,26 +369,29 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    subgraph Upstream["dsh upstream<br/>(deepseek-ai/deepseek-harness)"]
-        UP["486 MB · 250+ Pakete<br/>tägliche Pushes · ★293k<br/>npm-Releases"]
+    subgraph Upstream["dsh upstream (deepseek-ai/deepseek-harness)"]
+        UP["486 MB, 250+ Pakete, tägliche Pushes, npm-Releases"]
     end
 
     subgraph Aug["Augmentares"]
-        PIN["<b>Exakt gepinnt</b><br/>0.3.0-alpha.1 (kein ^)<br/>package-lock.json"]
-        PATCH["<b>Marker-basierte Patches</b><br/>patches/*.patch<br/>scripts/apply-vendor-patches.mjs<br/>läuft bei postinstall"]
-        MARK["<b>Marker-Check</b><br/>Marker fehlt → Build bricht LAUT ab<br/>stiller Drift unmöglich"]
+        PIN["Exakt gepinnt: 0.3.0-alpha.1 (kein ^)"]
+        PATCH["Marker-basierte Patches: patches/, postinstall"]
+        MARK["Marker-Check: fehlt = Build stoppt laut"]
     end
 
-    subgraph Fork["Voller Fork — VERWORFEN"]
-        MERGE["Permanente Merge-Last<br/>486 MB / 250+ Pakete<br/>tägliche Pushes"]
+    subgraph Fork["Voller Fork — verworfen"]
+        MERGE["Permanente Merge-Last (486 MB, täglich)"]
     end
+
+    BUILD["Build grün"]
+    ABORT["Build stoppt (FEHLER): Patch re-basen"]
 
     UP -->|npm install| PIN
     PIN --> PATCH
     PATCH --> MARK
-    MARK -->|ok| BUILD["Build grün"]
-    MARK -->|fehlt| ABORT["Build stoppt (FEHLER)<br/>Patch re-basen nötig"]
-    UP -.->|verworfen: zu teuer| MERGE
+    MARK -->|ok| BUILD
+    MARK -->|fehlt| ABORT
+    UP -.->|verworfen| MERGE
 
     classDef up fill:#f3e5f5,stroke:#7b1fa2
     classDef aug fill:#e8f5e9,stroke:#2e7d32
@@ -397,16 +411,15 @@ Model-Routing ist **rein env-gesteuert** und an kein bestimmtes Gateway gebunden
 
 ```mermaid
 flowchart LR
-    ENV["<b>Umgebungs-Variablen</b><br/>AUGMENTARES_LLM_BASE_URL (Pflicht)<br/>AUGMENTARES_LLM_API_KEY (Pflicht, nicht leer)<br/>AUGMENTARES_LLM_MODEL (Default: default-chat)"]
-    PATCHY["<b>cordis.patch.yml</b><br/>llm-pi-ai Provider 'augmentares'<br/>api: openai-completions<br/>models: [default-chat]<br/>defaultMaxTokens: 32000"]
-    PIC["<b>dsh-llm-pi-ai</b><br/>Multi-Provider-Adapter"]
-    GW["<b>Beliebiger OpenAI-kompatibler Gateway</b><br/>Olares Router · vLLM · Ollama<br/>DeepSeek · Cloud-Anbieter"]
+    ENV["Env: BASE_URL + API_KEY + MODEL"]
+    PATCHY["cordis.patch.yml: Provider augmentares, openai-completions, maxTokens 32000"]
+    PIC["dsh-llm-pi-ai: Multi-Provider-Adapter"]
+    GW["OpenAI-kompatibler Gateway: Router, vLLM, Ollama, DeepSeek"]
+    NOTE["Platzhalter-Key genügt für auth-lose Gateways"]
 
     ENV --> PATCHY
     PATCHY --> PIC
-    PIC -->|OpenAI-compatible API| GW
-
-    NOTE["<b>Hinweis:</b> Für Gateways ohne Auth (In-Cluster-Proxy,<br/>Ollama, lokales vLLM) genügt ein Platzhalter-Key —<br/>pi-ai sendet ihn als Bearer, der Gateway ignoriert ihn<br/>bzw. stampft die Identität selbst."]
+    PIC -->|OpenAI-API| GW
     NOTE -.-> PIC
 
     classDef env fill:#fff8e1,stroke:#f9a825
@@ -429,36 +442,39 @@ flowchart LR
 Portabilität von Tag 1: vom Olares-Pod bis zum Embedded-SoC. Hardware-Entscheidung fällt vor Phase 5; das **Budget ist jetzt definiert** (Q7: „Budget jetzt, Hardware später").
 
 ```mermaid
-graph TB
+flowchart TB
     subgraph Deploy["Deployment-Formen"]
-        D_OLARES["<b>Olares-App</b><br/>Chart · Entrance · Router-Auth<br/>wie Lares · Phase 4"]
-        D_STAND["<b>Standalone</b><br/>Web-Surface (dsh-web)<br/>+ Headless · Phase 4"]
-        D_HEAD["<b>Headless</b><br/>CLI · NDJSON · CI-tauglich<br/>Phase 1 (erledigt)"]
-        D_EMB["<b>Embedded</b><br/>ARM64 Linux · Node LTS<br/>kein Docker · kein Browser<br/>Phase 5 (Smoke-Test)"]
+        D_OLARES["Olares-App: Chart, Entrance, Router-Auth (Phase 4)"]
+        D_STAND["Standalone: Web + Headless (Phase 4)"]
+        D_HEAD["Headless: CLI, NDJSON (Phase 1 erledigt)"]
+        D_EMB["Embedded: ARM64 Linux, Node LTS (Phase 5)"]
     end
 
     subgraph Budget["Zielgerät-Budget (Q7, gemessen 2026-11-12)"]
-        B_RAM["<b>RAM ≤ 384 MB Peak</b><br/>2× gemessene Baseline<br/>(~187 MB trivial headless)"]
-        B_COLD["<b>Cold Start ≤ 5 s</b><br/>~2,8× Baseline (~1,8 s)<br/>bis erstes Event"]
-        B_RET["<b>Retrieval Layer 1</b><br/>Default überall<br/>Layer 2 opt-in, Embedded: aus"]
-        B_DEP["<b>Dependencies lean</b><br/>native Schwergewichte<br/>nur mit Begründung"]
+        BUDGET["Zielbudget (Q7)"]
+        B_RAM["RAM max. 384 MB Peak (Baseline ca. 187 MB)"]
+        B_COLD["Cold Start max. 5 s (Baseline ca. 1,8 s)"]
+        B_RET["Retrieval Layer 1 als Default"]
+        B_DEP["Dependencies lean (Regel 5)"]
     end
 
-    subgraph HW["Hardware-Pfad"]
-        CAND["<b>Altera Agilex 5 HPS</b><br/>dual Cortex-A76 + dual A55<br/>Linux/Zephyr · Node läuft<br/>Docker nicht · LLM extern"]
-    end
+    CAND["Altera Agilex 5 HPS: dual A76 + A55, Linux, kein Docker"]
 
-    D_OLARES --> Budget
-    D_STAND --> Budget
-    D_HEAD --> Budget
-    D_EMB --> Budget
-    D_EMB -.->|Kandidat, Entscheidung vor Phase 5| CAND
+    D_OLARES --> BUDGET
+    D_STAND --> BUDGET
+    D_HEAD --> BUDGET
+    D_EMB --> BUDGET
+    BUDGET -.-> B_RAM
+    BUDGET -.-> B_COLD
+    BUDGET -.-> B_RET
+    BUDGET -.-> B_DEP
+    D_EMB -.->|Kandidat| CAND
 
     classDef deploy fill:#e3f2fd,stroke:#1565c0
     classDef budget fill:#fff8e1,stroke:#f9a825,stroke-width:2px
     classDef hw fill:#e8f5e9,stroke:#2e7d32
     class D_OLARES,D_STAND,D_HEAD,D_EMB deploy
-    class B_RAM,B_COLD,B_RET,B_DEP budget
+    class BUDGET,B_RAM,B_COLD,B_RET,B_DEP budget
     class CAND hw
 ```
 
@@ -470,12 +486,12 @@ graph TB
 
 ```mermaid
 flowchart LR
-    P0["<b>Phase 0 — Setup</b><br/>Repo · Lizenz · dsh-Pin<br/>ADRs 0001–0003 (erledigt)"]
-    P1["<b>Phase 1 — Harness-Kern</b><br/>Headless · Skill-Index · E2E<br/>abgeschlossen 2026-11-12"]
-    P2["<b>Phase 2 — Gedächtnis</b><br/>2×2-Storage · Index<br/>search_memory · Reflexion"]
-    P3["<b>Phase 3 — Promotion</b><br/>Queue + Diff + Freigabe<br/>Prompt-Bibliothek"]
-    P4["<b>Phase 4 — Surfaces</b><br/>Olares-App · Web-Surface<br/>ARM64-Smoke · ADR-0004"]
-    P5["<b>Phase 5 — Spätkandidaten</b><br/>Voice · Browser/Desktop<br/>Trigger: Hardware-Entscheidung"]
+    P0["Phase 0 Setup: Repo, Lizenz, Pin (erledigt)"]
+    P1["Phase 1 Harness-Kern: Headless, E2E (erledigt)"]
+    P2["Phase 2 Gedächtnis: 2x2, Index, Reflexion"]
+    P3["Phase 3 Promotion: Queue, Prompts"]
+    P4["Phase 4 Surfaces: Olares, Web, ARM"]
+    P5["Phase 5 Spätkandidaten: Voice, VS Code, Mobile"]
     P0 --> P1 --> P2 --> P3 --> P4 --> P5
 
     classDef done fill:#e8f5e9,stroke:#2e7d32
@@ -502,32 +518,32 @@ flowchart LR
 ## 9. Repository-Struktur (Ist-Stand)
 
 ```mermaid
-graph TD
-    ROOT["<b>augmentares/</b>"]
-    ROOT --> PLAN["<b>PLAN.md</b><br/>Master-Plan · Entscheidungen D1–D7<br/>Phasen-Checklisten · Budget"]
-    ROOT --> README["<b>README.md</b><br/>Quickstart · Architektur-Zielbild"]
-    ROOT --> DOCS["<b>docs/</b>"]
-    DOCS --> ADR["<b>adr/</b> 0001 · 0002 · 0003"]
-    DOCS --> SKILL_STD["<b>skill-standard.md</b><br/>Format + Konventionen"]
-    DOCS --> IDEEN["<b>ideen.md</b><br/>Ideen-Backlog"]
-    ROOT --> PROFILES["<b>profiles/augmentares/</b><br/>cordis.patch.yml (Quelle der Wahrheit)"]
-    ROOT --> SCRIPTS["<b>scripts/</b>"]
+flowchart TD
+    ROOT["augmentares/"]
+    ROOT --> PLAN["PLAN.md: Master-Plan, D1-D7, Checklisten"]
+    ROOT --> README["README.md: Quickstart"]
+    ROOT --> DOCS["docs/"]
+    DOCS --> ADR["adr/: 0001, 0002, 0003"]
+    DOCS --> SKILLSTD["skill-standard.md"]
+    DOCS --> IDEEN["ideen.md: Backlog"]
+    ROOT --> PROFILES["profiles/augmentares/cordis.patch.yml"]
+    ROOT --> SCRIPTS["scripts/"]
     SCRIPTS --> S1["setup-profile.mjs"]
     SCRIPTS --> S2["e2e-headless.mjs (3 Szenarien)"]
     SCRIPTS --> S3["build-skill-index.mjs"]
     SCRIPTS --> S4["apply-vendor-patches.mjs"]
-    ROOT --> PKG["<b>packages/</b>"]
-    PKG --> P_CORE["<b>core/</b> @augmentares/core<br/>Harness-Kern (Phase 0-Baseline)"]
-    PKG --> P_MEM["<b>memory/</b> @augmentares/memory<br/>Typen · Roots · Parser (Phase 2 WIP)"]
-    ROOT --> EX["<b>examples/skills/echo-params/</b><br/>SKILL.md + Skript (E2E-Fixture)"]
-    ROOT --> PATCHES["<b>patches/</b><br/>marker-basierte Vendor-Patches (leer, Phase 0)"]
+    ROOT --> PKG["packages/"]
+    PKG --> PCORE["core/: Harness-Baseline"]
+    PKG --> PMEM["memory/: Typen, Roots, Parser"]
+    ROOT --> EX["examples/skills/echo-params/"]
+    ROOT --> PATCHES["patches/: leer (Phase 0)"]
 
     classDef root fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
     classDef doc fill:#fff8e1,stroke:#f9a825
     classDef code fill:#e8f5e9,stroke:#2e7d32
     class ROOT root
-    class PLAN,README,DOCS,ADR,SKILL_STD,IDEEN doc
-    class PROFILES,SCRIPTS,S1,S2,S3,S4,PKG,P_CORE,P_MEM,EX,PATCHES code
+    class PLAN,README,DOCS,ADR,SKILLSTD,IDEEN doc
+    class PROFILES,SCRIPTS,S1,S2,S3,S4,PKG,PCORE,PMEM,EX,PATCHES code
 ```
 
 ---
@@ -535,24 +551,24 @@ graph TD
 ## 10. Lizenz- & Sauberkeitsgrenzen
 
 ```mermaid
-graph LR
-    subgraph OK["Erlaubt"]
-        O1["<b>dsh (MIT)</b><br/>Dependency + Patches<br/>Patch-Header mit Upstream-Bezug"]
-        O2["<b>Augmentor (MIT + Resale)</b><br/>nur Konzepte + Doku-Muster<br/>kein Code ohne Lizenzprüfung pro Datei"]
-        O3["<b>Lares</b><br/>nur Architektur-Muster<br/>Source nicht verfügbar"]
+flowchart LR
+    subgraph OKBOX["Erlaubt"]
+        O1["dsh (MIT): Dependency + Patches"]
+        O2["Augmentor: nur Konzepte, kein Code"]
+        O3["Lares: nur Muster, kein Code"]
     end
-    subgraph Own["Eigenes"]
-        OWN["<b>MIT mit Resale-Restriktion</b><br/>eigene Formulierung (D7/Q5)<br/>SPDX-Header in jeder Datei<br/>keine Secrets (öffentliches Repo)"]
+    subgraph OWNBOX["Eigenes"]
+        OWN["MIT mit Resale-Restriktion, SPDX-Header"]
     end
-    subgraph No["Nicht tun"]
-        N1["Code aus Augmentor/Lares<br/>übernehmen (ohne Prüfung)"]
-        N2["Lizenztexte kopieren"]
-        N3["Secrets / fremde Snapshots<br/>in die Historie committen"]
+    subgraph NOBOX["Nicht tun"]
+        N1["Kein Code ohne Prüfung übernehmen"]
+        N2["Keine Lizenztexte kopieren"]
+        N3["Keine Secrets committen"]
     end
 
     O1 --> OWN
-    O2 -.->|Ideen, kein Code| OWN
-    O3 -.->|Muster, kein Code| OWN
+    O2 -.->|Ideen| OWN
+    O3 -.->|Muster| OWN
     N1 -.->|verboten| OWN
     N2 -.->|verboten| OWN
     N3 -.->|verboten| OWN

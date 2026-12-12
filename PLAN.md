@@ -61,7 +61,7 @@ Regeln:
 
 ### Surfaces (Anspruch, 2026-11-12)
 
-1. **In Olares One integriert** — Auslegung (noch zu bestätigen): läuft als erstklassige Olares-App wie Lares (Chart, Entrance, Router-Auth, App-Identity). *Hinweis: „Olares One" wird auch für die Hardware-Referenz des Ökosystems genutzt — falls das Gerät gemeint ist, ändert das an der App-Integration nichts.*
+1. **In Olares One integriert** — **bestätigt (adnimaroma, 2026-11-12): Olares-OS-App**, läuft als erstklassige Olares-App wie Lares (Chart, Entrance, Router-Auth, App-Identity). Nicht das Hardware-Gerät.
 2. **Standalone-App** — ohne Olares lauffähig (Web-Surface auf dsh-web + Headless-Betrieb), eigene Model-Endpoint-Konfiguration wie bei Augmentor.
 3. **Später, offen (???):** Android, Windows, macOS. Die Engine-Adapter-Architektur (D3) ist die Voraussetzung dafür: jede Plattform wird Surface + Adapter, nie ein Kern-Fork.
 
@@ -169,7 +169,7 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 | Q5 | Lizenz des eigenen Codes? | **geklärt: wie Augmentor** — MIT mit Resale-Restriktion, eigene Formulierung |
 | Q6 | GitHub: Konto oder Org? | **geklärt: persönliches Konto** |
 | Q7 | Zielgerät: wann festgelegt? | **offen** — bis dahin gilt D4 (portabel, lean) |
-| Q8 | „Olares One integriert": Olares-OS (App-Integration wie Lares) oder das Hardware-Gerät? | **offen** — Auslegung in Kap. 3 vermerkt, Antwort ändert den Arbeitsaufwand nicht |
+| Q8 | „Olares One integriert": Olares-OS (App-Integration wie Lares) oder das Hardware-Gerät? | **geklärt (2026-11-12): Olares-OS — App-Integration wie Lares** |
 
 ## 8. Referenzen
 

@@ -91,7 +91,7 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 
 - [x] GitHub-Auth: Fine-Grained-PAT übergeben + verwaltet (`.gh/token`, gitignoret, Mode 600); Identität verifiziert: **AdNiMaRo** (Adam Niestroj). Device-Flow entfällt.
 - [x] Repo `Augmentares` **öffentlich** angelegt (Q1): manuell via github.com/new durch adnimaroma (leer angelegt), da Fine-Grained-PATs `createRepository` nicht dürfen (verifiziert 2026-11-12); Push via PAT. Ab Tag 1: SPDX-Header in allen Quelldateien (ts/mjs), keine Secrets, saubere Commit-Historie
-- [x] `LICENSE`: MIT mit Resale-Restriktion (D7/Q5, „wie Augmentor") — eigene Formulierung steht; **Wortlaut-Review durch adnimaroma ausstehend**
+- [x] `LICENSE`: MIT mit Resale-Restriktion (D7/Q5, „wie Augmentor") — eigene Formulierung steht; **Wortlaut von adnimaroma bestätigt (2026-11-12, Produkt-Entscheidung — kein juristisches Review)**
 - [x] Gerüst: `package.json` (workspaces), `tsconfig.base.json`, `patches/`, `scripts/apply-vendor-patches.mjs` (eigene Implementierung nach Lares-Muster)
 - [x] Docs: **PLAN.md bleibt die Master-Datei** (keine separate ROADMAP.md — Doppelführung vermeiden); `docs/ideen.md` + `docs/adr/` angelegt; `docs/plan/` entfällt (PLAN.md = Plan)
 - [x] dsh auf **0.3.0-alpha-Linie** gepinnt (Q2): exakt `0.3.0-alpha.1`, kein `^`; Alpha-Upgrades nur bei grünem Testlauf

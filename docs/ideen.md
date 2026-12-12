@@ -1,6 +1,6 @@
 # Augmentares — Ideen-Backlog
 
-Stand: 2026-11-12 · Rohfassung, ungefiltert. Status: `[gesammelt]` = recorded · `[offen]` = Entscheidung nötig · `[verworfen]` = verworfen (mit Grund).
+Stand: 2026-11-12 · Rohfassung, ungefiltert. Status: `[gesammelt]` = recorded · `[offen]` = Entscheidung nötig · `[bewertet]` = bewertet (Tendenz notiert) · `[verworfen]` = verworfen (mit Grund).
 
 Legende Quellen: **A** = Augmentor Agent (Konzept-Referenz, kein Code übernommen) · **2×2** = eigene Idee (adnimaroma) · **dsh** = im deepseek-harness-Fundament bereits vorhanden · **Öko** = Ökosystem-Recherche
 
@@ -34,6 +34,7 @@ Legende Quellen: **A** = Augmentor Agent (Konzept-Referenz, kein Code übernomme
 - `[gesammelt]` **Rxiain/dsh-openviking**: fertiges OpenViking-Plugin für dsh (Retrieval, Ressourcen, Auto-Recall, Session-Memory) → Brücke, wenn Layer 2 kommt.
 - `[gesammelt]` **strands-agents/harness-sdk** (★9,5k, TS): Referenz für Agent-Loop, lokale Tool-/Shell-/Code-Ausführung, Skill-Loading, Context Offloading, Hooks (Dry-Run-Prüfung).
 - `[gesammelt]` **Mem0 / Letta / Zep**: auslagertes Langzeitgedächtnis — Alternativen/Kandidaten für Layer 2.
+- `[bewertet]` **@modelcontextprotocol/server-memory** (persistenter Wissensgraph, Daten in `.mcp/memory.json`): **Konzept ja, Kern-Dependency nein.** Schema-Impuls (Entity/Type/Observation + Relations) für den deklarativen Fakten-Quadrant → strukturierte Fakten in unserm Frontmatter tragen (Konzept übernehmen, keinen Server). Kern-Ablehnung: Graph-in-einer-JSON vs. unser 1-Eintrag-pro-Datei-Modell; monolithische `memory.json` trägt Promotions-Diff/Review nicht; Layer-1-grep ≠ graph_search; D4/Budget (extra Prozess). Später optional als MCP-Tool-Add-on via `dsh-mcp-client` mountbar (dsh hat MCP-Support: `dsh-mcp-client`/`-manager` + `@modelcontextprotocol` v2.2.0).
 - `[gesammelt]` **Skill-Ökosystem (Q4: alle behalten)**: zhuyansen/agent-skills-hub (security-graded directory), binance/binance-skills-hub, nextlevelbuilder/skillx, zjunlp/SkillX (akademisch: automatische Skill-Wissensbasen).
 - `[gesammelt]` **dsh-headless**: „one-shot bundle: direct core Agent/Session runner over dsh-base with no Host, HTTP, or browser layer" → Light-Mode + Embedded-Kandidat.
 - `[gesammelt]` **VS-Code-Surfaces**: skymecode/deepseek-harness-for-vscode (★177), Fengze233/dsh-vscode (embedded Web-UI + Auth-Relay), mcdottok/vscode-dsh. Codium/Open-VSX-Verfügbarkeit noch zu prüfen. → Phase 5.
@@ -45,6 +46,7 @@ Legende Quellen: **A** = Augmentor Agent (Konzept-Referenz, kein Code übernomme
 - `[gesammelt]` **Standalone-App**: Web-Surface (dsh-web) + Headless; eigene Model-Endpoint-Konfiguration wie bei Augmentor.
 - `[gesammelt]` **Android / Windows / macOS später** (???): nur als Surface + Adapter, nie Kern-Fork (D3).
 - `[gesammelt]` **Agilex 5 HPS** (dual A76 + dual A55, Linux/Zephyr): Embedded-Kandidat. Konsequenzen: Node läuft; kein Docker; LLM extern via Router; RAM ist die Grenze → Dependency-Lean-Disziplin (Plan-Regel 5); Retrieval Layer 1 (grep) als Default.
+- `[offen]` **Persistentes Backend + Multi-Kanal + Multi-User** (Idee 2026-11-12): Engine läuft dauerhaft (Daemon); Kanäle (Web, VS Code, Telegram, Home Assistant, Olares-App) als Adapter daran — **D3-Engine-Adapter ist genau dafür, kein Bruch.** Neu gegenüber Phase 4 ist **Multi-User**: verwaltete Benutzerrechte + Benutzerkennung (wer ruft auf? welches Wissen/welche Tools?). → Eigene Planungsphase (Kandidat: Phase 6). **Phase-2-Constraint:** Memory-Scope user-axis-fähig halten (scope: global/projekt → später +user bzw. user als Namespace), damit Multi-User später Erweiterung statt Refactor ist.
 
 ## Verworfen
 

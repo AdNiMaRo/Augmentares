@@ -1,0 +1,16 @@
+# Build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs & Caches
+*.log
+.npm-cache/
+
+# Lokale Secrets/Config — niemals committen
+.gh/
+.env
+.env.*
+
+# OS
+.DS_Store

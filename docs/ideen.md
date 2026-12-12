@@ -1,0 +1,52 @@
+# Augmentares — Ideen-Backlog
+
+Stand: 2026-11-12 · Rohfassung, ungefiltert. Status: `[gesammelt]` = recorded · `[offen]` = Entscheidung nötig · `[verworfen]` = verworfen (mit Grund).
+
+Legende Quellen: **A** = Augmentor Agent (Konzept-Referenz, kein Code übernommen) · **2×2** = eigene Idee (adnimaroma) · **dsh** = im deepseek-harness-Fundament bereits vorhanden · **Öko** = Ökosystem-Recherche
+
+---
+
+## Gedächtnis & Skills (Projektkern)
+
+- `[gesammelt]` **2×2-Matrix** (2×2-Idee): Global/Projekt × Fakten-Tools/Episodisch-Entscheidungen. Storage: MD + YAML-Frontmatter, ein Eintrag = eine Datei (D6, ADR-0003).
+- `[gesammelt]` **Abgeleiteter Index**: kompakter Index (Namen, Scopes, Kurzdescription) als Build-Artefakt, regeneriert durch Reflexion; niemals Hand-Pflege (Plan-Regel 2). Progressive Disclosure: Index → Volltext via `search_memory`/`load_skill`.
+- `[gesammelt]` **Zero-Noise-Isolation**: beim Projektstart nur Global + aktives Projekt mounten; fremde Projektkontexte stören weder Reasoning noch Retrieval.
+- `[gesammelt]` **Promotion Projekt → Global**: Queue mit Diff + Freigabe (Mensch oder Reviewer-Agent); nach Freigabe globale Skill-ID, Projektkopie wird Pointer. Verhindert Überladen des globalen Gedächtnisses.
+- `[gesammelt]` **Skill-Standard**: Skript + Metadaten/Beschreibung + Parameter-/Dry-Run-Konvention; Prüf-/Freigabeschritt vor dauerhafter Aufnahme; Versionierung, damit Promotion ein nachvollziehbarer Diff bleibt.
+- `[gesammelt]` **End-of-Session-Reflexion**: automatischer Verdichtungsschritt, trennt neue Fakten/Skripte von Entscheidungen/Erfahrungen, legt lokal ab, schlägt Promotions-Kandidaten vor.
+- `[gesammelt]` **Skript-Wiederverwendung statt Token-Ketten**: wiederkehrende Operationen (z. B. Batch-Dateiumbenennung) einmal als Skript anlegen/testen, dann deterministisch aufrufen (`run_script` + Sandbox + Approval).
+- `[offen]` **Embedding-Modell für Layer 2**: wenn Vektor-Retrieval dazu kommt — lokal via Router, Cloud-API, oder ganz weglassen? Auf Embedded (Agilex 5 HPS) likely weglassen.
+- `[offen]` **`.augmentares/` im Projekt-Repo**: opt-in per Config, default gitignore — fremde Repos nicht verschmutzen.
+
+## Features aus Augmentor (Konzept-Referenz — Lizenz: MIT + Resale-Restriktion, nur Ideen übernehmen)
+
+- `[gesammelt]` **Dual Memory** (A): Hindsight-Knowledge-Pages (Beziehungen) + semantische Suche (Projekte), automatische Konsolidierung, Transkript-Companion. → deckt sich mit unserer 2×2-Reflexion; Implementierung lokal statt Hindsight (ADR-0003).
+- `[gesammelt]` **Prompt-Bibliothek** (A): benannte Prompts, stabile IDs, Revisionen, geteilt über Surfaces, `[clipboard]`-Template. Referenz: `dsh-prompt-library` (SQLite). → Phase 3.
+- `[gesammelt]` **Branch/Edit-Semantik** (A): „safe closed-turn branches" — Fork nur an abgeschlossenen Turns, Edit auf Child-Branch, Original-Chats bleiben erhalten. → erst prüfen, ob dsh das schon hat (Phase 4).
+- `[gesammelt]` **Context Budget + Steering** (A): `dsh-context-budget`, Queue/Steering-Adapter. → Phase 4.
+- `[gesammelt]` **Recovery** (A): Connection-Repair, duplizierte History mit Backups reparieren, bounded-execution-recovery. → Phase 4.
+- `[gesammelt]` **Voice / Hands-free** (A: Resonant Voice; Lares-Plugins): hold-to-record, slide-to-lock, geteilter Voice-Transport. → Phase 5.
+- `[gesammelt]` **Browser-/Desktop-Tools** (A): navigate/snapshot/type/click via Extension; consented desktop capture/click/keys; „bounded desktop specialist" mit isoliertem Kontext. → Phase 5.
+
+## Ökosystem-Referenzen
+
+- `[gesammelt]` **volcengine/OpenViking** (★43,5k): geschichtete Kontext-/Wissensspeicherung (Resources, Memories, Skills), gestuftes Nachladen. → Layer-2-Kandidat hinter dem D6-Adapter-Interface.
+- `[gesammelt]` **Rxiain/dsh-openviking**: fertiges OpenViking-Plugin für dsh (Retrieval, Ressourcen, Auto-Recall, Session-Memory) → Brücke, wenn Layer 2 kommt.
+- `[gesammelt]` **strands-agents/harness-sdk** (★9,5k, TS): Referenz für Agent-Loop, lokale Tool-/Shell-/Code-Ausführung, Skill-Loading, Context Offloading, Hooks (Dry-Run-Prüfung).
+- `[gesammelt]` **Mem0 / Letta / Zep**: auslagertes Langzeitgedächtnis — Alternativen/Kandidaten für Layer 2.
+- `[gesammelt]` **Skill-Ökosystem (Q4: alle behalten)**: zhuyansen/agent-skills-hub (security-graded directory), binance/binance-skills-hub, nextlevelbuilder/skillx, zjunlp/SkillX (akademisch: automatische Skill-Wissensbasen).
+- `[gesammelt]` **dsh-headless**: „one-shot bundle: direct core Agent/Session runner over dsh-base with no Host, HTTP, or browser layer" → Light-Mode + Embedded-Kandidat.
+- `[gesammelt]` **VS-Code-Surfaces**: skymecode/deepseek-harness-for-vscode (★177), Fengze233/dsh-vscode (embedded Web-UI + Auth-Relay), mcdottok/vscode-dsh. Codium/Open-VSX-Verfügbarkeit noch zu prüfen. → Phase 5.
+- `[gesammelt]` **Desktop-Wraps** (ggf. statt eigener Shell): anywhere-labs/dsh-desktop (★37,5k), dataelement/dsh-desktop (★20,5k), dsh-tauri (★3,8k).
+
+## Plattformen & Deployment
+
+- `[gesammelt]` **Olares-Integration**: App-Modell wie Lares (Chart, Entrance, Router-Auth, App-Identity). `[offen]` Q8: „Olares One" = OS oder Hardware-Gerät?
+- `[gesammelt]` **Standalone-App**: Web-Surface (dsh-web) + Headless; eigene Model-Endpoint-Konfiguration wie bei Augmentor.
+- `[gesammelt]` **Android / Windows / macOS später** (???): nur als Surface + Adapter, nie Kern-Fork (D3).
+- `[gesammelt]` **Agilex 5 HPS** (dual A76 + dual A55, Linux/Zephyr): Embedded-Kandidat. Konsequenzen: Node läuft; kein Docker; LLM extern via Router; RAM ist die Grenze → Dependency-Lean-Disziplin (Plan-Regel 5); Retrieval Layer 1 (grep) als Default.
+
+## Verworfen
+
+- `[verworfen]` **Voller Fork von dsh** — Grund: 486 MB / 250+ Pakete / tägliche Pushes = permanente Merge-Last; npm-Releases + marker-basierte Patches decken die Lücken (D2, ADR-0001).
+- `[verworfen]` **Embedded-Schicht-Integration (Lares-Modell)** als Hauptpfad — Grund: multi-surface + Embedded-Ziel begünstigen Engine-Prozess + schmale Adapter (D3, ADR-0002). Lares-Modell bleibt Referenz für die Olares-Adapter-Pakete selbst.

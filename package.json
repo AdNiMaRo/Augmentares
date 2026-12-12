@@ -1,0 +1,19 @@
+{
+  "name": "augmentares",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open agent harness on deepseek-harness (dsh): 2x2 memory & skill architecture, engine-adapter design. Concepts inspired by Lares and Augmentor Agent; no code copied from either.",
+  "workspaces": [
+    "packages/core"
+  ],
+  "scripts": {
+    "build": "tsc -p packages/core/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit",
+    "postinstall": "node scripts/apply-vendor-patches.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0"
+  }
+}

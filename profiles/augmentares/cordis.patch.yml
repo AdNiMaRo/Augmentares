@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
+# Augmentares patch layer — applied over the dsh `headless` template.
+#
+# Source of truth ist DIESE Datei (Repo). Installation nach $DSH_HOME via
+# `node scripts/setup-profile.mjs`.
+#
+# Model-Routing ist rein env-gesteuert (launch env → <cwd>/.env → $DSH_HOME/.env):
+#   AUGMENTARES_LLM_BASE_URL   OpenAI-kompatibler Endpoint (z. B. Router-/v1-Route) — PFLICHT
+#   AUGMENTARES_LLM_API_KEY    PFLICHT (nicht leer): echter Key für auth-Pflicht-Gateways;
+#                              für Gateways ohne Auth (In-Cluster-Proxy, Ollama, lokales
+#                              vLLM) genügt ein Platzhalter — pi-ai sendet ihn als Bearer,
+#                              der Gateway ignoriert ihn bzw. stampft die Identität selbst.
+#   AUGMENTARES_LLM_MODEL      Modell- oder Route-Name (Default: default-chat; muss in models stehen)
+#
+# Warum pi-ai + openai-completions: damit bleibt der Harness model-agnostisch —
+# jeder OpenAI-kompatible Gateway (Olares Router, vLLM, Ollama, DeepSeek, …)
+# funktioniert ohne Codeänderung (ADR-0002/ADR-0003-Geist: Engine tauschbar).
+
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      augmentares:
+        displayName: Augmentares Gateway
+        api: openai-completions
+        baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
+        apiKeyEnv: !!js process.env.AUGMENTARES_LLM_API_KEY && 'AUGMENTARES_LLM_API_KEY'
+        # Hand-deklarierte Gateways haben keinen installierten Katalog — die
+        # Modell-Liste ist Pflicht. IDs müssen zu AUGMENTARES_LLM_MODEL passen
+        # oder hier ergänzt werden (pro User/Gateway konfigurierbar).
+        models:
+          - id: default-chat
+        # pi-ai-Default wäre 128000 — viele Gateways/Backends haben niedrigere
+        # Limits (Router default-chat: 40960). Konservativer Wert, pro Gateway
+        # bei Bedarf erhöhen.
+        defaultMaxTokens: 32000
+
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: augmentares
+    model: !!js process.env.AUGMENTARES_LLM_MODEL ?? 'default-chat'

@@ -98,16 +98,17 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 - [x] `npm install` + Baseline-Build + Typecheck grün (673 Pakete; Hinweis: globale npm-Config dieses Containers setzt `omit=dev` → `--include=dev` nötig)
 - [x] ADR-0001 (Dependency-vs-Fork), ADR-0002 (Engine-Adapter — entschieden, D3), ADR-0003 (Memory-Backend — entschieden, D6/Q3) ausformuliert
 
-### Phase 1 — Harness-Kern (schlanker Runner)
+### Phase 1 — Harness-Kern (schlanker Runner) — ✅ abgeschlossen 2026-11-12
 
-- [ ] Session-Start mit Projekt-Erkennung (cwd)
-- [ ] Kompakter Global- + Projekt-Skill-Index laden (Progressive Disclosure: nur Namen/Scopes/Beschreibungen)
-- [ ] `dsh-skill-filesystem` anbinden (Globale + Projekt-Skills)
-- [ ] Skill-Standard definieren: Skript + Metadaten + Parameter-/Dry-Run-Konvention
-- [ ] `run_script`-Pfad: Sandbox (`dsh-fs-sandbox`, `dsh-bash-sandbox`) + Approval-Hook (`dsh-user-approval`)
-- [ ] `dsh-spill` + `dsh-compaction` für große Tool-Outputs verdrahten
-- [ ] Headless-Betrieb (`dsh-headless`) als minimales Surface — ist zugleich der Embedded-Kandidat
-- [ ] Test: E2E-Session mit Skill-Laden, Dry-Run, Approval, Spill
+- [x] Session-Start mit Projekt-Erkennung (cwd) — dsh-Session-Event trägt cwd; Projekterkennung über nächstem `.git` in E2E-Szenario 2 verifiziert
+- [x] Kompakter Global- + Projekt-Skill-Index laden (Progressive Disclosure) — `dsh-tool-skill` rendert Katalog (Name/Beschreibung) in den Prompt (E2E-Nachweis); zusätzlich `scripts/build-skill-index.mjs` als abgeleiteter JSON-Index (Build-Artefakt, nie Hand-Pflege)
+- [x] `dsh-skill-filesystem` anbinden — im Headless-Template bereits gemountet (via `--dump-config` verifiziert); Projekt-Root-Ränge 100/200, global 400/500, Hot-Reload aktiv
+- [x] Skill-Standard definieren — `docs/skill-standard.md` (Format adoptiert, Augmentares-Konventionen: Dry-Run-zuerst, `metadata.augmentares` params/scope, Ein-Skill-eine-Operation) + Minimalbeispiel `examples/skills/echo-params/`
+- [x] `run_script`-Pfad: Sandbox + Approval — E2E-Szenario 3: Write außerhalb des Workspace mit `--approval-policy never` wird geblockt (Datei nicht angelegt, Tool-Fehler im Stream, Session stabil). dsh-nativ über bash-Tool + Sandbox-Policy; dediziertes `run_script`-Tool mit Param-Validierung in Phase 2
+- [x] `dsh-spill` + `dsh-compaction` verdrahtet — im Headless-Template gemountet (`dsh-spill-local/policy`, `dsh-compaction-basic/-tool-result-pruner/-image-offload`); eigenes Tuning + Spill-E2E bei großen Outputs in Phase 2
+- [x] Headless-Betrieb als minimales Surface — Profil `augmentares` (Template headless + eigener Patch-Layer): env-gesteuertes Model-Routing über `dsh-llm-pi-ai` (openai-completions, gateway-agnostisch), NDJSON-Event-Stream
+- [x] Test: E2E-Session mit Skill-Laden + Sandbox/Approval — `scripts/e2e-headless.mjs`, 3 Szenarien grün (Smoke, Skill-Laden + Skriptausführung, Sandbox-Grenze). Restliche Verifikation (Spill bei großen Outputs, Dry-Run-Erzwingung) in Phase 2 mit den Memory-Tools
+- Hinweis Profil-Installation: `node scripts/setup-profile.mjs` legt das Profil in `$DSH_HOME` an (Repo = Quelle der Wahrheit für den Patch-Layer); `.env` mit `AUGMENTARES_LLM_BASE_URL` + `AUGMENTARES_LLM_API_KEY` (für Auth-lose Gateways genügt Platzhalter — pi-ai verlangt einen nicht-leeren Key-Referenz bei hand-deklarierten Routen)
 
 ### Phase 2 — Gedächtnis-Schicht (2×2)
 

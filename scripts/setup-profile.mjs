@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
+// Installiert das Augmentares-Profil in $DSH_HOME aus dem headless-Template.
+//
+//   node scripts/setup-profile.mjs            # DSH_HOME = $DSH_HOME oder ~/.dsh
+//   DSH_HOME=/pfad node scripts/setup-profile.mjs
+//
+// Idempotent: existiert das Profil schon, wird nur unser Patch-Layer
+// (Repo = Quelle der Wahrheit) neu kopiert. Das .env-Gerüst wird einmalig
+// angelegt; ein leerer AUGMENTARES_LLM_BASE_URL bricht laut ab (Fail-Loud,
+// wie bei allen Vendor-Patches).
+
+import { existsSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DSH_HOME = process.env.DSH_HOME ?? join(process.env.HOME ?? '', '.dsh');
+const PROFILE_NAME = 'augmentares';
+const PROFILE_DIR = join(DSH_HOME, 'profiles', PROFILE_NAME);
+
+function fail(msg) {
+  console.error(`[setup-profile] ${msg}`);
+  process.exit(1);
+}
+
+if (!DSH_HOME || DSH_HOME === join('', '.dsh')) fail('DSH_HOME nicht gesetzt und kein $HOME ermittelbar — DSH_HOME=<pfad> angeben.');
+if (!existsSync(DSH_HOME)) mkdirSync(DSH_HOME, { recursive: true });
+
+// Template-Bundle-Liste aus der installierten dsh-Version lesen (nicht raten).
+let PROFILE_TEMPLATES;
+let initProfile;
+try {
+  ({ PROFILE_TEMPLATES } = await import('@deepseek-ai/dsh-official-bundles'));
+  ({ initProfile } = await import('@deepseek-ai/dsh-app-boot'));
+} catch (err) {
+  fail(`dsh-Pakete nicht auflösbar (npm install gelaufen?): ${err.message}`);
+}
+
+const template = PROFILE_TEMPLATES?.headless;
+if (!template) {
+  fail(`headless-Template unbekannt — verfügbar: ${Object.keys(PROFILE_TEMPLATES ?? {}).join(', ')}`);
+}
+
+if (!existsSync(join(PROFILE_DIR, 'package.json'))) {
+  initProfile(PROFILE_DIR, template.bundles);
+  console.log(`[setup-profile] Profil '${PROFILE_NAME}' aus Template 'headless' angelegt: ${PROFILE_DIR}`);
+} else {
+  console.log(`[setup-profile] Profil '${PROFILE_NAME}' existiert bereits: ${PROFILE_DIR}`);
+}
+
+// Unser Patch-Layer ist die Quelle der Wahrheit — überschreiben.
+const patchSrc = join(REPO, 'profiles', PROFILE_NAME, 'cordis.patch.yml');
+const patchDst = join(PROFILE_DIR, 'cordis.patch.yml');
+if (!existsSync(patchSrc)) fail(`Patch-Layer fehlt im Repo: ${patchSrc}`);
+copyFileSync(patchSrc, patchDst);
+console.log(`[setup-profile] Patch-Layer kopiert: ${patchDst}`);
+
+// .env-Gerüst (Repo-Root, gitignoret). Leere Pflichtwerte = lauter Abbruch.
+const envPath = join(REPO, '.env');
+function readEnvValue(name) {
+  if (!existsSync(envPath)) return undefined;
+  const match = readFileSync(envPath, 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
+  return match?.[1]?.trim();
+}
+if (!existsSync(envPath)) {
+  writeFileSync(envPath, [
+    '# Augmentares model routing — konsumiert von profiles/augmentares/cordis.patch.yml',
+    '# PFLICHT: OpenAI-kompatibler Endpoint, z. B. https://router.example.com/v1',
+    'AUGMENTARES_LLM_BASE_URL=',
+    '# PFLICHT (nicht leer): echter Key für auth-Pflicht-Gateways; für Gateways ohne Auth',
+    '# (In-Cluster-Proxy, Ollama, lokales vLLM) genügt ein Platzhalter.',
+    'AUGMENTARES_LLM_API_KEY=',
+    '# optional — Modell- oder Route-Name (Default: default-chat; muss in der models-Liste stehen)',
+    '# AUGMENTARES_LLM_MODEL=default-chat',
+    '',
+  ].join('\n'));
+  console.log(`[setup-profile] .env-Gerüst angelegt: ${envPath} — BASE_URL + API_KEY eintragen!`);
+} else {
+  for (const name of ['AUGMENTARES_LLM_BASE_URL', 'AUGMENTARES_LLM_API_KEY']) {
+    const value = readEnvValue(name);
+    if (!value) fail(`${name} ist leer in ${envPath} — Wert eintragen (siehe Kommentar in der Datei).`);
+  }
+  console.log(`[setup-profile] .env ok: ${envPath}`);
+}
+
+console.log(`[setup-profile] fertig. Start: DSH_HOME=${DSH_HOME} node node_modules/@deepseek-ai/dsh/lib/bin.js --profile ${PROFILE_NAME} "dein Task"`);

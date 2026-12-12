@@ -3,6 +3,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Lokale dsh-Home-States (Container-Tests; User nutzen ~/.dsh)
+.dsh-home/
+
+# E2E-Testartefakte (temporäre Projekte)
+.e2e-tmp/
+
 # Logs & Caches
 *.log
 .npm-cache/

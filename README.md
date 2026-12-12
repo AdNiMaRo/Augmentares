@@ -33,7 +33,22 @@ Key decisions (full text in [`docs/adr/`](docs/adr/)):
 
 ## Status
 
-Phase 0 (scaffold) — see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist.
+Phase 0 (scaffold) + Phase 1 (headless harness) — see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist.
+
+## Quickstart (headless harness)
+
+```sh
+npm install          # note: if your global npm config sets omit=dev, use: npm install --include=dev
+node scripts/setup-profile.mjs   # installs the 'augmentares' profile into $DSH_HOME (default ~/.dsh)
+# fill .env (created by setup): AUGMENTARES_LLM_BASE_URL + AUGMENTARES_LLM_API_KEY
+DSH_HOME=$PWD/.dsh-home node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares "your task"
+node scripts/e2e-headless.mjs    # end-to-end tests (needs a reachable gateway)
+```
+
+Model routing is env-driven and gateway-agnostic (any OpenAI-compatible endpoint —
+Olares Router, vLLM, Ollama, DeepSeek). For gateways without auth, any non-empty
+placeholder key works. Details: [`profiles/augmentares/cordis.patch.yml`](profiles/augmentares/cordis.patch.yml)
+and [`docs/skill-standard.md`](docs/skill-standard.md).
 
 ## Development
 

@@ -23,7 +23,7 @@ Leitsatz der Architektur: **deterministische Ausführung, Speicher- und Kontexts
 | D1 | Projektname **Augmentares** | fest |
 | D2 | dsh als **npm-Dependency + marker-basierte Vendor-Patches** (Lares-Modell), kein Fork | fest |
 | D3 | **Engine-Adapter-Architektur** (Augmentor-Modell: Engine-Prozess + schmale Adapter) statt Embedded-Schicht (Lares-Modell) | **fest** (2026-11-12) → ADR-0002 dokumentiert die Begründung |
-| D4 | **Portabel halten**, Zielgerät offen (Kandidat: Agilex 5 HPS) | fest |
+| D4 | **Portabel halten**, Zielgerät offen (Kandidat: Agilex 5 HPS) — **Q7-Entscheidung (2026-11-12): Budget jetzt, Hardware später**; testbare Zwangslagen im Budget-Block (Kap. 3), Hardware-Entscheidung vor Phase 5 mit Messdaten | **fest** (2026-11-12) |
 | D5 | GitHub: **persönliches Konto** (Q6), Auth per Device-Flow (`gh auth login`) | fest, Auth steht aus |
 | D6 | Memory-Backend: **local-first mit sauberem Adapter-Interface** (Q3) — MD-Dateien mit YAML-Frontmatter (ein Eintrag = eine Datei; gleiches Format wie dsh-Skills `SKILL.md`), abgeleiteter Index, Retrieval Layer 1 = Index+grep (vollständig LLM-agnostisch, embedded-tauglich); Vektor-Backend (OpenViking o. ä.) als austauschbarer Layer 2 hinter demselben Interface | **fest** (2026-11-12) → ADR-0003 dokumentiert die Begründung |
 | D7 | Lizenz des eigenen Codes: **MIT mit Resale-Restriktion „wie Augmentor"** (Q5) — eigene Lizenztexte formulieren, nicht deren Text kopieren; weiterhin: nur Konzepte aus Augmentor/Lares übernehmen, kein Code ohne Lizenzprüfung | **fest** (2026-11-12) |
@@ -58,6 +58,27 @@ Regeln:
 3. **Patches sind marker-basiert** und brechen laut, wenn sich die Zielseite bewegt.
 4. **Least Privilege per Default**, Eskalation explizit (Permission-Presets).
 5. **Dependencies lean halten** — jedes native Schwergewicht braucht Begründung (Embedded-Ziel).
+
+### Zielgerät-Budget (Q7-Entscheidung 2026-11-12: „Budget jetzt, Hardware später")
+
+D4 bleibt „Zielgerät offen" — aber „lean" wird jetzt testbar. Das Budget ist aus
+gemessener Baseline **abgeleitet, nicht geraten**: Headless-One-Shot-Trivialtask,
+warmes Modell, x86-64-Container, gemessen 2026-11-12 → **Peak-RSS ~187 MB,
+Wandzeit ~1,8 s**.
+
+| Zwangslage | Wert | Herleitung |
+|---|---|---|
+| Runtime-Klasse | ARM64 Linux + Node.js LTS; kein Docker, keine Browser-Engine, kein GPU-Zwang | Embedded-Kandidaten (Agilex 5 HPS: Linux, Node läuft, Docker nicht) |
+| RAM (Headless-Kern) | ≤ 384 MB Peak | 2× gemessene Baseline — Headroom für Skills/Index/Memory-Wachstum |
+| Cold Start → erstes Event | ≤ 5 s | ~2,8× gemessene Baseline |
+| Retrieval | Layer 1 (Index+grep) überall Default; Layer 2 (Vektor) opt-in, auf Embedded ausgeschlossen | D6/ADR-0003; RAM ist die Grenze |
+| Dependencies | Regel 5: native Schwergewichte nur mit Begründung; ARM64-Build-Pflicht (node-gyp-Risiko pro Dep prüfen) | Portabilität von Tag 1 |
+
+**Durchsetzung:** Phase-5-Smoke-Test auf ARM64 (qemu-user oder echtes Board) +
+Dependency-Review; Budget-Messung als CI-Schritt (x86-Proxy) möglich.
+**Hardware-Entscheidung** (Agilex 5 HPS o. ä.) fällt vor Phase 5 — dann mit
+diesen Messdaten und verfügbarkeitsrealer Hardware. Bis dahin gilt: jede
+Phase-2/3-Dependency wird gegen diese Zeilen geprüft.
 
 ### Surfaces (Anspruch, 2026-11-12)
 
@@ -139,7 +160,7 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 - [ ] Feature-Matrix-Doku (Surface × Harness, Augmentor-Muster)
 - [ ] Prüfen, ob Branch/Edit-Semantik, Context Budget, Recovery bereits in dsh abgedeckt sind — sonst als eigene Pakete nachziehen
 
-### Phase 5 — Spätkandidaten (nach Zielgerät-Entscheidung)
+### Phase 5 — Spätkandidaten (Trigger: Hardware-Entscheidung; Budget seit Q7 definiert)
 
 - [ ] Voice / Hands-free (Resonant-Voice-Muster, geteilter Voice-Transport)
 - [ ] Browser-/Desktop-Tools (consented capture/click/keys, bounded specialist)
@@ -168,7 +189,7 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 | Q4 | Welche Skills-Hub/SkillX-Referenz? | **geklärt: alle behalten** (siehe Referenzen) |
 | Q5 | Lizenz des eigenen Codes? | **geklärt: wie Augmentor** — MIT mit Resale-Restriktion, eigene Formulierung |
 | Q6 | GitHub: Konto oder Org? | **geklärt: persönliches Konto** |
-| Q7 | Zielgerät: wann festgelegt? | **offen** — bis dahin gilt D4 (portabel, lean) |
+| Q7 | Zielgerät: wann festgelegt? | **geklärt (2026-11-12): Budget jetzt, Hardware später** — testbare Zwangslagen + Mess-Baseline in Kap. 3; Hardware-Stück vor Phase 5 |
 | Q8 | „Olares One integriert": Olares-OS (App-Integration wie Lares) oder das Hardware-Gerät? | **geklärt (2026-11-12): Olares-OS — App-Integration wie Lares** |
 
 ## 8. Referenzen

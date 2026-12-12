@@ -1,0 +1,34 @@
+{
+  "name": "@augmentares/dsh-memory",
+  "version": "0.1.0",
+  "description": "Augmentares dsh plugin — exposes the memory substrate as a search_memory tool and as skills (load_skill).",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@augmentares/memory": "^0.1.0",
+    "@augmentares/reflection": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-agent": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-skill": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-working-directory": "^0.3.0-alpha.1",
+    "@deepseek-ai/schemastery": "^0.3.0-alpha.1"
+  },
+  "license": "SEE LICENSE IN LICENSE"
+}

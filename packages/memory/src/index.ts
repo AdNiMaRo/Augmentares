@@ -8,6 +8,7 @@
 export * from './types.js';
 export * from './roots.js';
 export { parseMemoryFile, MemoryParseError, type ParseResult } from './parse.js';
+export { serializeEntry, writeEntry } from './serialize.js';
 export { scanRoots, type ScanOptions, type ScanResult } from './scan.js';
 export { buildIndex, toIndexEntry, writeIndex } from './build-index.js';
 export { searchEntries, type SearchOptions } from './search.js';

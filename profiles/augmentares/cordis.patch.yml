@@ -40,3 +40,15 @@
   config:
     provider: augmentares
     model: !!js process.env.AUGMENTARES_LLM_MODEL ?? 'default-chat'
+
+# Augmentares Memory-Verdrahtung: search_memory-Tool + memory-as-skills-Provider.
+# Lokales Workspace-Paket (@augmentares/dsh-memory → packages/dsh-memory), aufgelöst
+# über das Harness-node_modules (das Profil hat kein eigenes node_modules).
+# `insert` (nicht `id`): id würde einen existierenden Eintrag überschreiben; neue
+# Plugins werden so in die Top-Level-Liste eingesetzt.
+- insert:
+    - id: augmentares-memory
+      name: '@augmentares/dsh-memory'
+      config:
+        exposeAsSkills: true
+        enableSearchTool: true

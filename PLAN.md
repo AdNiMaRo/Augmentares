@@ -140,8 +140,9 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 - [x] **Retrieval Layer 1** (FS-Index + deterministische Suche): `search.ts` + `scripts/search-memory.mjs`. Layer 2 (Vektor) = opt-in Adapter-Interface (ADR-0003), noch nicht implementiert.
 - [x] Test: Retrieval-Fixtures — `scripts/test-memory.mjs`, **20/20 grün** (Index-Treffer, Fremdprojekt-Isolation, Promotions-Kandidaten, Scope-Ableitung, Parse-Fehler).
 - [x] ADR-0003 (local-first + Adapter-Interface): Substrat ist local-first (FS + JSON); Layer-2-Adapter-Interface ist die Nahtstelle (Backend tauschbar, Storage-Format bleibt).
-- [ ] **Tools (dsh-Integration):** `search_memory`-Tool + Memory-Provider (memory-as-skills für `load_skill`). Substrat steht (`@augmentares/memory`); offen sind das dsh-Plugin (cordis-`apply`) + Mounting in das Profil. *Nächster Teilschritt.*
-- [ ] End-of-Session-Reflexion-Hook: verdichtet Transkript → Memory-Einträge, trennt Fakten/Skripte von Entscheidungen/Erfahrungen, legt lokal ab. *Nächster Teilschritt.*
+- [x] **Tools (dsh-Integration):** `packages/dsh-memory` (cordis-Plugin) — `search_memory`-Tool (Layer-1-Suche) + Memory-as-skills-Provider (Einträge via `ctx.skills`, ladbar per `skill`/load_skill, Rank 550). Gemountet via `insert`-Patch in `cordis.patch.yml`. **End-to-end verifiziert:** Tool-Call liefert Hits über Scopes hinweg; Einträge als Skills ladbar (Provider „augmentares-memory"). Mount-Test `scripts/test-plugin-mount.mjs`.
+- [x] **End-of-Session-Reflexion — Struktur + Hook-Layer:** `packages/reflection` (Pipeline: Transkript → Extractor → schreiben + Index; `Extractor`-Interface; deterministischer Marker-Extraktor als Stopgap) + dsh-Hook-Layer (`registerReflection`/`collectTranscript` in dsh-memory, opt-in via `agent/disposed`, fire-and-forget). Tests `scripts/test-reflection.mjs` **13/13 grün** (Pipeline, Marker-Extraktion, Index-Regeneration, Custom-Extractor-Seam). Hinweis: bei One-Shot-Headless hängt der Hook-Abschluss vom Shutdown-Verhalten ab.
+- [ ] **LLM-Extraktion** *(nächster Schritt):* LLM-basierter `Extractor` (gleiches Interface) ersetzt den Marker-Extraktor; trennt Fakten/Skripte von Entscheidungen/Erfahrungen; Hook-End-to-End in echter Session verifizieren.
 
 ### Phase 3 — Promotion & Prompt-Bibliothek
 

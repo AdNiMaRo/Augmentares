@@ -6,11 +6,13 @@
   "description": "Open agent harness on deepseek-harness (dsh): 2x2 memory & skill architecture, engine-adapter design. Concepts inspired by Lares and Augmentor Agent; no code copied from either.",
   "workspaces": [
     "packages/core",
-    "packages/memory"
+    "packages/memory",
+    "packages/dsh-memory",
+    "packages/reflection"
   ],
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/reflection/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit",
     "postinstall": "node scripts/apply-vendor-patches.mjs"
   },
   "devDependencies": {

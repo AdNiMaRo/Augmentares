@@ -81,16 +81,36 @@ const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
 // --- Befunde --------------------------------------------------------------------
 const pluginError = /augmentares-memory[\s\S]{0,200}(error|cannot find|failed|throw)/i.test(out)
   || /cannot find module '@augmentares\/dsh-memory'/i.test(out);
-const hasSearchTool = out.includes('search_memory');
-const hasGlobalSkill = out.includes(GLOBAL_ENTRY);
-const hasProjectSkill = out.includes(PROJECT_ENTRY);
+// Robuste Detektion: NDJSON-Events parsen statt String-Match (vermeidet False-Positives
+// durch Modell-Text/Thinking, der Tool-/Skill-Namen nur erwähnt).
+let searchToolCalled = false;
+const skillCalls = new Set();
+let resultText = '';
+for (const line of out.split('\n')) {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('{')) continue;
+  let ev;
+  try {
+    ev = JSON.parse(trimmed);
+  } catch {
+    continue;
+  }
+  if (ev.type === 'tool_call') {
+    if (ev.tool === 'search_memory') searchToolCalled = true;
+    if (ev.tool === 'skill' && ev.input && typeof ev.input.name === 'string') skillCalls.add(ev.input.name);
+  }
+  if (ev.type === 'tool_result' && typeof ev.result === 'string') resultText += `${ev.result}\n`;
+}
+const hasSearchTool = searchToolCalled;
+const hasGlobalSkill = skillCalls.has(GLOBAL_ENTRY) || resultText.includes(GLOBAL_ENTRY);
+const hasProjectSkill = skillCalls.has(PROJECT_ENTRY) || resultText.includes(PROJECT_ENTRY);
 
 console.log('\n=== Mount-Befunde ===');
 console.log(`exit code:        ${res.status ?? `(signal ${res.signal})`}`);
 console.log(`Plugin-Fehler:    ${pluginError ? 'JA ⚠' : 'nein ✓'}`);
-console.log(`search_memory:    ${hasSearchTool ? 'sichtbar ✓' : 'nicht im Output (ggf. LLM-dependent)'}`);
-console.log(`global skill:     ${hasGlobalSkill ? 'sichtbar ✓' : 'nicht im Output'}`);
-console.log(`project skill:    ${hasProjectSkill ? 'sichtbar ✓' : 'nicht im Output'}`);
+console.log(`search_memory aufgerufen: ${hasSearchTool ? 'ja ✓' : 'nein (LLM-dependent)'}`);
+console.log(`global skill sichtbar:    ${hasGlobalSkill ? 'ja ✓' : 'nein'}`);
+console.log(`project skill sichtbar:   ${hasProjectSkill ? 'ja ✓' : 'nein'}`);
 
 if (pluginError) {
   console.log('\n--- Output (Auszug, Plugin-Fehler) ---');

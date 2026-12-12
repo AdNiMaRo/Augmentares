@@ -97,7 +97,7 @@ graph TB
     end
 
     subgraph PkgLayer["Schicht 3 — Eigene Pakete (Augmentares)"]
-        P_MEM["<b>packages/memory</b> ✅ Phase 2 (WIP)<br/>2×2-Gedächtnis · abgeleiteter Index<br/>search_memory · load_skill"]
+        P_MEM["<b>packages/memory</b> Phase 2 (WIP)<br/>2×2-Gedächtnis · abgeleiteter Index<br/>search_memory · load_skill"]
         P_SKILL["<b>packages/skills</b> · Phase 2/3<br/>Format · Promotion-Queue"]
         P_REFL["<b>packages/reflection</b> · Phase 2<br/>End-of-Session-Verdichtung"]
         P_PROMPT["<b>packages/prompts</b> · Phase 3<br/>Prompt-Bibliothek"]
@@ -123,7 +123,6 @@ graph TB
     class S_OLARES,S_WEB,S_HEAD,S_VSCODE,S_EMB,S_MOB surf
     class E_AGENT,E_SESS,E_SBX,E_SKILLFS,E_LLM eng
     class P_MEM,P_SKILL,P_REFL,P_PROMPT,P_PLAT pkg
-    style EngineLayer fill:#f1f8e9
 ```
 
 **Warum Engine-Adapter statt Embedded (Lares-Modell)?**
@@ -313,36 +312,38 @@ Vom Start über die Ausführung bis zur Reflexion — deterministische Ausführu
 ```mermaid
 sequenceDiagram
     participant U as User / Surface
-    participant H as Augmentares (Engine)
-    participant D as dsh (Sessions · Sandbox)
-    participant L as LLM (Gateway)
+    participant H as Augmentares Engine
+    participant D as dsh Sessions+Sandbox
+    participant L as LLM Gateway
     participant FS as Dateisystem
     participant R as Reflexion
 
     U->>H: Task (cwd = Projektverzeichnis)
-    H->>H: Projekt-Root bestimmen<br/>(nächster .git-Vorfahre)<br/>Scopes mounten: global + user + project
-    H->>FS: Gedächtnis-Index lesen<br/>(abgeleitet, nie gehandpflegt)
+    H->>H: Projekt-Root bestimmen (naechster .git-Vorfahre)
+    H->>H: Scopes mounten: global + user + project
+    H->>FS: Gedächtnis-Index lesen (abgeleitet)
     H->>D: Session starten (cwd-aware)
-    D->>H: Skill-Katalog rendern<br/>(Name + Beschreibung)
+    D->>H: Skill-Katalog rendern (Name + Beschreibung)
     H->>L: Prompt + Katalog + Index-Auszug
     loop Turn-basiert
-        L-->>H: Tool-Call (z. B. run_script / bash)
-        H->>H: Sandbox-Check<br/>Workspace-Grenze · Approval<br/>Dry-Run bei Side-Effects
+        L-->>H: Tool-Call (z. B. run_script)
+        H->>H: Sandbox-Check: Workspace-Grenze + Approval
+        H->>H: Dry-Run bei Side-Effects
         alt erlaubt
-            H->>FS: Skript ausführen<br/>(deterministisch, geprüft)
-            FS-->>H: Ergebnis (evtl. Spill bei Groß-Output)
+            H->>FS: Skript ausführen (deterministisch)
+            FS-->>H: Ergebnis (ggf. Spill)
         else verboten
-            H-->>L: Tool-Fehler (sanft)<br/>Session stabil
+            H-->>L: Tool-Fehler, Session stabil
         end
-        H->>L: Ergebnis → nächster Turn
+        H->>L: Ergebnis an LLM
     end
     L-->>U: Finale Antwort
     U->>H: Session-Ende
-    H->>R: Reflexions-Hook<br/>Transkript verdichten
-    R->>R: Fakten/Skripte trennen<br/>von Entscheidungen/Erfahrungen
-    R->>FS: Einträge lokal ablegen<br/>(scope × type)
+    H->>R: Reflexions-Hook: Transkript verdichten
+    R->>R: Fakten/Skripte von Entscheidungen trennen
+    R->>FS: Einträge lokal ablegen (scope x type)
     R->>FS: Index regenerieren
-    R-->>H: Promotions-Kandidaten<br/>vorschlagen (Phase 3: Review-Queue)
+    R-->>H: Promotions-Kandidaten vorschlagen
 ```
 
 **Schlüsselpunkte:**
@@ -375,7 +376,7 @@ flowchart LR
     PIN --> PATCH
     PATCH --> MARK
     MARK -->|ok| BUILD["Build grün"]
-    MARK -->|fehlt| ABORT["❌ Build stoppt<br/>Patch re-basen nötig"]
+    MARK -->|fehlt| ABORT["Build stoppt (FEHLER)<br/>Patch re-basen nötig"]
     UP -.->|verworfen: zu teuer| MERGE
 
     classDef up fill:#f3e5f5,stroke:#7b1fa2
@@ -432,7 +433,7 @@ graph TB
     subgraph Deploy["Deployment-Formen"]
         D_OLARES["<b>Olares-App</b><br/>Chart · Entrance · Router-Auth<br/>wie Lares · Phase 4"]
         D_STAND["<b>Standalone</b><br/>Web-Surface (dsh-web)<br/>+ Headless · Phase 4"]
-        D_HEAD["<b>Headless</b><br/>CLI · NDJSON · CI-tauglich<br/>✅ Phase 1"]
+        D_HEAD["<b>Headless</b><br/>CLI · NDJSON · CI-tauglich<br/>Phase 1 (erledigt)"]
         D_EMB["<b>Embedded</b><br/>ARM64 Linux · Node LTS<br/>kein Docker · kein Browser<br/>Phase 5 (Smoke-Test)"]
     end
 
@@ -468,17 +469,21 @@ graph TB
 ## 8. Roadmap — Phasen 0 bis 5
 
 ```mermaid
-timeline
-    title Augmentares Phasen
-    section Erledigt
-        Phase 0 — Setup : Repo · Lizenz · dsh-Pin 0.3.0-alpha.1<br/>Gerüst · ADRs 0001–0003
-        Phase 1 — Harness-Kern : Headless-Profil · Skill-Index<br/>Sandbox-E2E · 3 Szenarien grün : ✅ 2026-11-12
-    section Laufend / Nächster Schritt
-        Phase 2 — Gedächtnis : 2×2-Storage · Index · search_memory<br/>Reflexions-Hook · Retrieval Layer 1
-    section Geplant
-        Phase 3 — Promotion : Queue + Diff + Freigabe<br/>Prompt-Bibliothek (Augmentor-Muster)
-        Phase 4 — Surfaces : Olares-App · Web-Surface<br/>ARM64-Smoke · Rechtemodell (ADR-0004)
-        Phase 5 — Spätkandidaten : Voice · Browser/Desktop-Tools<br/>VS Code · Android · Desktop-Wraps<br/>Trigger: Hardware-Entscheidung
+flowchart LR
+    P0["<b>Phase 0 — Setup</b><br/>Repo · Lizenz · dsh-Pin<br/>ADRs 0001–0003 (erledigt)"]
+    P1["<b>Phase 1 — Harness-Kern</b><br/>Headless · Skill-Index · E2E<br/>abgeschlossen 2026-11-12"]
+    P2["<b>Phase 2 — Gedächtnis</b><br/>2×2-Storage · Index<br/>search_memory · Reflexion"]
+    P3["<b>Phase 3 — Promotion</b><br/>Queue + Diff + Freigabe<br/>Prompt-Bibliothek"]
+    P4["<b>Phase 4 — Surfaces</b><br/>Olares-App · Web-Surface<br/>ARM64-Smoke · ADR-0004"]
+    P5["<b>Phase 5 — Spätkandidaten</b><br/>Voice · Browser/Desktop<br/>Trigger: Hardware-Entscheidung"]
+    P0 --> P1 --> P2 --> P3 --> P4 --> P5
+
+    classDef done fill:#e8f5e9,stroke:#2e7d32
+    classDef next fill:#fff8e1,stroke:#f9a825,stroke-width:2px
+    classDef plan fill:#e3f2fd,stroke:#1565c0
+    class P0,P1 done
+    class P2 next
+    class P3,P4,P5 plan
 ```
 
 | Phase | Inhalt | Gate / Status |

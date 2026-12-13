@@ -24,3 +24,5 @@ dist/
 
 # OS
 .DS_Store
+# Chart-Package-Artefakt (olares-cli chart package)
+*.tgz

@@ -33,17 +33,38 @@ Key decisions (full text in [`docs/adr/`](docs/adr/)):
 
 ## Status
 
-Phase 0 (scaffold) + Phase 1 (headless harness) — see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist.
+Phase 0 (scaffold) + Phase 1 (headless harness) + Phase 2 (memory layer) +
+Phase 3 (promotion queue + prompt library) + Phase 4 (Web-Surface) —
+see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist.
 
-## Quickstart (headless harness)
+## Quickstart (neue Maschine, komplett)
+
+Voraussetzungen: **Node.js ≥ 22**, git. Alles andere kommt aus dem Repo.
 
 ```sh
+git clone https://github.com/AdNiMaRo/Augmentares.git
+cd Augmentares
 npm install          # note: if your global npm config sets omit=dev, use: npm install --include=dev
-node scripts/setup-profile.mjs   # installs the 'augmentares' profile into $DSH_HOME (default ~/.dsh)
-# fill .env (created by setup): AUGMENTARES_LLM_BASE_URL + AUGMENTARES_LLM_API_KEY
-DSH_HOME=$PWD/.dsh-home node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares "your task"
+npm run build        # Pflicht: die Pakete exportieren dist/ — ohne Build lädt dsh das Memory-Plugin nicht
+node scripts/setup-profile.mjs   # legt BEIDE Profile in $DSH_HOME (default ~/.dsh) an:
+                                 #   augmentares (headless) + augmentares-web (Browser-GUI)
+# .env ausfüllen (vom Setup angelegt): AUGMENTARES_LLM_BASE_URL + AUGMENTARES_LLM_API_KEY
+
+# — Headless —
+node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares "your task"
+
+# — Web-GUI — (URL mit Token wird ausgegeben, z. B. http://127.0.0.1:3080/?token=…)
+node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web
+
 node scripts/e2e-headless.mjs    # end-to-end tests (needs a reachable gateway)
 ```
+
+`DSH_HOME` ist optional: ohne Angabe nutzt Setup und CLI `~/.dsh`. Für isolation
+pro Repo kannst du es auf `$PWD/.dsh-home` setzen (muss dann bei **jedem**
+Aufruf mitgegeben werden — Setup und Start müssen dasselbe DSH_HOME sehen).
+
+Die Memory-Wurzeln (`~/.augmentares/global/`, `~/.augmentares/user/` und
+`<projekt>/.augmentares/`) legt das Memory-Plugin beim ersten Lauf an.
 
 Model routing is env-driven and gateway-agnostic (any OpenAI-compatible endpoint —
 Olares Router, vLLM, Ollama, DeepSeek). For gateways without auth, any non-empty

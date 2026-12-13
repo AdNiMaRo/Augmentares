@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
-// Installiert das Augmentares-Profil in $DSH_HOME aus dem headless-Template.
+// Installiert die Augmentares-Profile in $DSH_HOME:
+//   - 'augmentares' (headless-Template) — für CLI/E2E
+//   - 'augmentares-web' (web-Template) — für Browser-GUI
 //
 //   node scripts/setup-profile.mjs            # DSH_HOME = $DSH_HOME oder ~/.dsh
 //   DSH_HOME=/pfad node scripts/setup-profile.mjs
@@ -16,8 +18,10 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DSH_HOME = process.env.DSH_HOME ?? join(process.env.HOME ?? '', '.dsh');
-const PROFILE_NAME = 'augmentares';
-const PROFILE_DIR = join(DSH_HOME, 'profiles', PROFILE_NAME);
+const PROFILES = [
+  { name: 'augmentares', template: 'headless' },
+  { name: 'augmentares-web', template: 'web' },
+];
 
 function fail(msg) {
   console.error(`[setup-profile] ${msg}`);
@@ -37,24 +41,25 @@ try {
   fail(`dsh-Pakete nicht auflösbar (npm install gelaufen?): ${err.message}`);
 }
 
-const template = PROFILE_TEMPLATES?.headless;
-if (!template) {
-  fail(`headless-Template unbekannt — verfügbar: ${Object.keys(PROFILE_TEMPLATES ?? {}).join(', ')}`);
-}
+const templateKeys = Object.keys(PROFILE_TEMPLATES ?? {});
+for (const { name, template } of PROFILES) {
+  const tpl = PROFILE_TEMPLATES?.[template];
+  if (!tpl) fail(`Template '${template}' unbekannt — verfügbar: ${templateKeys.join(', ')}`);
+  const profileDir = join(DSH_HOME, 'profiles', name);
+  if (!existsSync(join(profileDir, 'package.json'))) {
+    initProfile(profileDir, tpl.bundles);
+    console.log(`[setup-profile] Profil '${name}' aus Template '${template}' angelegt: ${profileDir}`);
+  } else {
+    console.log(`[setup-profile] Profil '${name}' existiert bereits: ${profileDir}`);
+  }
 
-if (!existsSync(join(PROFILE_DIR, 'package.json'))) {
-  initProfile(PROFILE_DIR, template.bundles);
-  console.log(`[setup-profile] Profil '${PROFILE_NAME}' aus Template 'headless' angelegt: ${PROFILE_DIR}`);
-} else {
-  console.log(`[setup-profile] Profil '${PROFILE_NAME}' existiert bereits: ${PROFILE_DIR}`);
+  // Unser Patch-Layer ist die Quelle der Wahrheit — überschreiben.
+  const patchSrc = join(REPO, 'profiles', name, 'cordis.patch.yml');
+  const patchDst = join(profileDir, 'cordis.patch.yml');
+  if (!existsSync(patchSrc)) fail(`Patch-Layer fehlt im Repo: ${patchSrc}`);
+  copyFileSync(patchSrc, patchDst);
+  console.log(`[setup-profile] Patch-Layer kopiert: ${patchDst}`);
 }
-
-// Unser Patch-Layer ist die Quelle der Wahrheit — überschreiben.
-const patchSrc = join(REPO, 'profiles', PROFILE_NAME, 'cordis.patch.yml');
-const patchDst = join(PROFILE_DIR, 'cordis.patch.yml');
-if (!existsSync(patchSrc)) fail(`Patch-Layer fehlt im Repo: ${patchSrc}`);
-copyFileSync(patchSrc, patchDst);
-console.log(`[setup-profile] Patch-Layer kopiert: ${patchDst}`);
 
 // .env-Gerüst (Repo-Root, gitignoret). Leere Pflichtwerte = lauter Abbruch.
 const envPath = join(REPO, '.env');
@@ -84,4 +89,5 @@ if (!existsSync(envPath)) {
   console.log(`[setup-profile] .env ok: ${envPath}`);
 }
 
-console.log(`[setup-profile] fertig. Start: DSH_HOME=${DSH_HOME} node node_modules/@deepseek-ai/dsh/lib/bin.js --profile ${PROFILE_NAME} "dein Task"`);
+console.log(`[setup-profile] fertig. Start: DSH_HOME=${DSH_HOME} node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares "dein Task"`);
+console.log(`[setup-profile] GUI-Start:   DSH_HOME=${DSH_HOME} node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web`);

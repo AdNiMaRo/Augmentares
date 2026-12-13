@@ -2,6 +2,7 @@
 node_modules/
 dist/
 *.tsbuildinfo
+.augmentares-build-stamp
 
 # Lokale dsh-Home-States (Container-Tests; User nutzen ~/.dsh)
 .dsh-home/

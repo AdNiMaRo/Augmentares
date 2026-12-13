@@ -5,6 +5,10 @@
 #
 #   bash install.sh          interaktiv: fragt bei Problemen, sonst Defaults
 #   bash install.sh --yes    ohne Rückfragen; bei Problemen Abbruch mit Hinweis
+#   bash install.sh --rebuild  npm install + Build erzwingen (sonst werden
+#                           beide übersprungen, wenn node_modules aktueller als
+#                           der Lock ist und keine Quelle neuer als der letzte
+#                           Build — Stempel: .augmentares-build-stamp)
 #
 # Aufruf aus dem Repo-Root ODER standalone (z. B. per curl geholt): im
 # zweiten Fall wird ./Augmentares geklont und dort installiert.
@@ -17,6 +21,11 @@
 # Node-Installation ohne root: nvm (nutzerlokal). Alternativ selbst als root
 # (NodeSource o. ä.) — der Nutzer wählt oder bricht ab.
 #
+# Deinstallation: install.sh schreibt jedes von ihm angelegte Artefakt in ein
+# Log ($DSH_HOME/augmentares-install.log) und legt aus dem Repo eine Kopie von
+# uninstall.sh unter $DSH_HOME ab. uninstall.sh liest das Log, zeigt jeden
+# Eintrag und fragt einzeln nach, bevor es etwas löscht.
+#
 # Überschreibbare Variablen:
 #   AUGMENTARES_REPO_URL      (Default: https://github.com/AdNiMaRo/Augmentares.git)
 #   AUGMENTARES_REPO_BRANCH   (Default: main)
@@ -27,20 +36,25 @@ set -uo pipefail
 REPO_URL="${AUGMENTARES_REPO_URL:-https://github.com/AdNiMaRo/Augmentares.git}"
 BRANCH="${AUGMENTARES_REPO_BRANCH:-main}"
 CLONE_DIR="${AUGMENTARES_CLONE_DIR:-./Augmentares}"
+AUGMENTARES_VERSION="0.1.0" # halten mit package.json "version"
 MIN_NODE_MAJOR=22
 TARGET_NODE=22
 NVM_INSTALL_SH="https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh"
+DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+INSTALL_LOG="$DSH_HOME_DIR/augmentares-install.log"
 
 YES=0
+REBUILD=0
 for arg in "$@"; do
   case "$arg" in
     -y|--yes) YES=1 ;;
+    -r|--rebuild) REBUILD=1 ;;
     -h|--help)
-      sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
-      echo "Unbekanntes Argument: $arg  (erlaubt: --yes, --help)" >&2
+      echo "Unbekanntes Argument: $arg  (erlaubt: --yes, --rebuild, --help)" >&2
       exit 2
       ;;
   esac
@@ -74,6 +88,32 @@ confirm_no() { # confirm_no <frage> → 0 wenn "ja" (Default nein; --yes → nei
   case "${answer,,}" in n|nein) return 1 ;; *) return 0 ;; esac
 }
 
+log_install() { # log_install <typ> <pfad> <beschreibung> — idempotent (gleicher Pfad bleibt einmal)
+  mkdir -p "$DSH_HOME_DIR" 2>/dev/null || return 0
+  if [[ ! -f "$INSTALL_LOG" ]]; then
+    printf '# augmentares-install-log  version=%s  date=%s\n' \
+      "$AUGMENTARES_VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$INSTALL_LOG" || return 0
+  fi
+  grep -qF "$(printf '\t%s\t' "$2")" "$INSTALL_LOG" && return 0
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$INSTALL_LOG" || return 0
+}
+
+banner() {
+  cat <<'EOF'
+    _   _   _  ____ __  __ _____ _   _ _____  _    ____  _____ ____
+   / \ | | | |/ ___|  \/  | ____| \ | |_   _|/ \  |  _ \| ____/ ___|
+  / _ \| | | | |  _| |\/| |  _| |  \| | | | / _ \ | |_) |  _| \___ \
+ / ___ \ |_| | |_| | |  | | |___| |\  | | |/ ___ \|  _ <| |___ ___) |
+/_/   \_\___/ \____|_|  |_|_____|_| \_| |_/_/   \_\_| \_\_____|____/
+
+EOF
+  printf '  Augmentares v%s — Open-Source Agent-Harness auf deepseek-harness (dsh)\n' "$AUGMENTARES_VERSION"
+  printf '  2×2 Memory-&-Skill-Architektur (global/user/project × deklarativ/episodisch)\n'
+  printf '  von Adam Niestroj\n'
+}
+
+banner
+
 # ---------------------------------------------------------------- Repository
 say "=== Repo ==="
 if is_repo "$PWD"; then
@@ -103,6 +143,7 @@ else
     say "Klone $REPO_URL (Branch $BRANCH) nach $CLONE_DIR …"
     git clone --branch "$BRANCH" "$REPO_URL" "$CLONE_DIR" || die "git clone fehlgeschlagen (Netzwerk? Repo-Berechtigung?)."
     REPO_DIR="$(cd "$CLONE_DIR" && pwd)"
+    log_install clone "$REPO_DIR" "Repo-Clone (inkl. node_modules, .env, Build)"
   fi
 fi
 cd "$REPO_DIR" || die "Verzeichnis $REPO_DIR nicht betretbar."
@@ -136,6 +177,7 @@ else
         say "nvm liegt bereits unter $NVM_DIR — wird wiederverwendet."
       else
         say "Installiere nvm ($NVM_DIR) …"
+        NVM_NEW=1
         curl -fsSL "$NVM_INSTALL_SH" | bash || die "nvm-Installation fehlgeschlagen."
       fi
       # shellcheck source=/dev/null
@@ -143,6 +185,7 @@ else
       say "Installiere Node $TARGET_NODE via nvm …"
       nvm install "$TARGET_NODE" || die "nvm install $TARGET_NODE fehlgeschlagen."
       nvm use "$TARGET_NODE" >/dev/null 2>&1 || true
+      [[ -n "${NVM_NEW:-}" ]] && log_install nvm "$NVM_DIR" "nvm + Node $TARGET_NODE (nutzerlokal, ohne root)"
       ;;
     *)
       die "Abbruch. Node $TARGET_NODE als root installieren (NodeSource s. o. oder Distro-Paket), dann install.sh erneut aufrufen."
@@ -157,25 +200,52 @@ command -v npm >/dev/null 2>&1 || die "npm wurde nicht gefunden (gehört zu Node
 # ---------------------------------------------------------------- npm install
 say ""
 say "=== npm install ==="
-if [[ -d node_modules/@deepseek-ai/dsh && -d node_modules/@augmentares ]]; then
-  say "node_modules vorhanden — npm install läuft zur Konsistenzprüfung erneut (idempotent)."
+NML="$REPO_DIR/node_modules/.package-lock.json"
+if [[ "$REBUILD" == 1 ]]; then
+  say "--rebuild: npm install läuft erneut."
+  npm install --include=dev || die "npm install fehlgeschlagen (Ausgabe oben)."
+elif [[ -d node_modules/@deepseek-ai/dsh && -d node_modules/@augmentares && -f "$NML" && "$NML" -nt "$REPO_DIR/package-lock.json" ]]; then
+  say "node_modules vorhanden und aktueller als package-lock.json — übersprungen."
+else
+  npm install --include=dev || die "npm install fehlgeschlagen (Ausgabe oben)."
 fi
-npm install --include=dev || die "npm install fehlgeschlagen (Ausgabe oben)."
 
 # ---------------------------------------------------------------- Build
 say ""
 say "=== Build ==="
-npm run build || die "Build fehlgeschlagen (Ausgabe oben)."
+STAMP="$REPO_DIR/.augmentares-build-stamp"
+STALE=""
+if [[ "$REBUILD" != 1 && -f "$STAMP" ]]; then
+  # Neu gebaut wird nur, wenn eine Quelle neuer als der letzte Build ist.
+  STALE="$(find packages scripts -type f -newer "$STAMP" -not -path '*/node_modules/*' -not -path '*/dist/*' 2>/dev/null | head -1)"
+fi
+if [[ -z "$STALE" && -d packages/dsh-memory/dist && -d node_modules/@deepseek-ai/dsh ]]; then
+  if [[ "$REBUILD" == 1 ]]; then
+    say "--rebuild: Build läuft erneut."
+  else
+    say "dist/ vorhanden, keine Quelle neuer als der letzte Build — übersprungen."
+  fi
+fi
+if [[ -n "$STALE" || "$REBUILD" == 1 || ! -d packages/dsh-memory/dist ]]; then
+  [[ -n "$STALE" ]] && say "Quelle neuer als letzter Build: ${STALE#"$REPO_DIR"/}"
+  npm run build || die "Build fehlgeschlagen (Ausgabe oben)."
+  touch "$STAMP"
+fi
 say "✓ Build ok (dist/ erzeugt)."
 
 # ---------------------------------------------------------------- Profile
 say ""
 say "=== Profile (headless + web) ==="
-DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
 if ! mkdir -p "$DSH_HOME_DIR/profiles" 2>/dev/null; then
   die "DSH_HOME ($DSH_HOME_DIR) ist nicht schreibbar. Rechte prüfen (chown) oder DSH_HOME auf ein beschreibbares Verzeichnis setzen — es muss bei Setup und Start identisch sein."
 fi
 node scripts/setup-profile.mjs || die "setup-profile.mjs fehlgeschlagen (Ausgabe oben)."
+log_install dir "$DSH_HOME_DIR/profiles/augmentares" "dsh-Profil (headless)"
+log_install dir "$DSH_HOME_DIR/profiles/augmentares-web" "dsh-Profil (Web-GUI)"
+if [[ -f "$REPO_DIR/uninstall.sh" ]]; then
+  cp "$REPO_DIR/uninstall.sh" "$DSH_HOME_DIR/uninstall.sh" && chmod +x "$DSH_HOME_DIR/uninstall.sh" \
+    || warn "uninstall.sh konnte nach $DSH_HOME_DIR nicht kopiert werden — im Repo-Root liegt sie ohnehin."
+fi
 
 # ---------------------------------------------------------------- .env
 say ""
@@ -320,6 +390,8 @@ say "  GUI:       node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmen
 say "  Headless:  node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares \"dein Task\""
 say "Profile liegen in \${DSH_HOME:-~/.dsh}/profiles/ — DSH_HOME muss bei Setup und"
 say "Start identisch sein (Default ~/.dsh passt immer zusammen)."
+say "Deinstallation: bash $DSH_HOME_DIR/uninstall.sh — fragt pro Eintrag nach."
+say "Was install.sh angelegt hat, steht in $INSTALL_LOG."
 say ""
 if confirm_no "GUI jetzt starten?"; then
   exec node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web

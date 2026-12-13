@@ -56,8 +56,28 @@ Der Installer cloned (falls nicht im Repo), prüft Node ≥ 22 (bei Bedarf:
 **nvm ohne root** oder NodeSource mit sudo — deine Wahl, Abbruch jederzeit),
 installiert, baut, legt beide Profile an, verlinkt das Memory-Plugin ins
 Profil (Loader löst sonst am DSH_HOME-Vorfahren auf), und fragt das
-Model-Routing interaktiv ab. `--yes` läuft komplett ohne Rückfragen
-(bei Problemen Abbruch mit Hinweis).
+Model-Routing über ein Menü ab (Endpunkt selbst / lokale Engines /
+Cloud-Anbieter — mit Validierung und Übernahme-Bestätigung). `--yes`
+läuft komplett ohne Rückfragen (bei Problemen Abbruch mit Hinweis).
+`npm install` und `npm run build` werden übersprungen, wenn `node_modules`
+aktueller als `package-lock.json` ist und keine Quelle neuer als der letzte
+Build; `--rebuild` erzwingt beide.
+
+#### Deinstallation
+
+Jedes Artefakt, das der Installer **selbst** anlegt (Repo-Clone, nvm,
+dsh-Profile), protokolliert er in `$DSH_HOME/augmentares-install.log` und
+legt aus dem Repo eine Kopie von [`uninstall.sh`](uninstall.sh) nach
+`$DSH_HOME/uninstall.sh` ab — die überlebt auch das Löschen des Clones:
+
+```sh
+bash ~/.dsh/uninstall.sh        # fragt pro Eintrag einzeln nach (J/n)
+bash ~/.dsh/uninstall.sh --yes  # ohne Rückfragen alles entfernen
+```
+
+Behaltene Einträge bleiben im Log. Am Ende wird optional auch das
+Skript + Log selbst entfernt. Vorhandene Profile aus einem manuellen
+Setup stehen nicht im Log und werden nicht angerührt.
 
 ### Manuell
 

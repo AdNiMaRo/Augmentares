@@ -38,6 +38,14 @@ export interface MemoryFrontmatter {
   created?: string;
   /** Ob ein Projekt-Eintrag nach global promoted wurde (Phase 3). */
   promoted?: boolean;
+  /**
+   * Globale Skill-ID (Name des Global-Eintrags), auf den ein promoteter
+   * Projekt-Eintrag zeigt. Setzt sich bei einer Freigabe; die Projektkopie wird
+   * zum Pointer, der Global-Eintrag die kanonische Fassung.
+   */
+  globalId?: string;
+  /** Versionsstand des Eintrags — bei Promotion / Re-Promotion erhöht (Phase 3). */
+  version?: number;
   /** Optionale zusätzliche Routing-Hinweise (dsh-skill-kompatibel). */
   whenToUse?: string;
 }

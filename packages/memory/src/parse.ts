@@ -96,10 +96,17 @@ function optionalBoolean(fm: Record<string, unknown>, key: string, path: string)
   return value;
 }
 
+function optionalNumber(fm: Record<string, unknown>, key: string, path: string): number | undefined {
+  const value = fm[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) fail(`frontmatter field "${key}" must be a number`, path);
+  return value;
+}
+
 /**
  * Eine Memory-Datei in validiertes Frontmatter + Body parsen.
  * Pflicht: `name` (kebab-case), `description` (nicht leer), `type`.
- * Optional: `scope`, `tags`, `created`, `promoted`, `whenToUse`.
+ * Optional: `scope`, `tags`, `created`, `promoted`, `globalId`, `version`, `whenToUse`.
  * @throws {MemoryParseError} bei malformedem Frontmatter oder fehlenden Pflichtfeldern.
  */
 export function parseMemoryFile(raw: string, path: string): ParseResult {
@@ -124,6 +131,8 @@ export function parseMemoryFile(raw: string, path: string): ParseResult {
   const tags = optionalStringArray(fm, 'tags', path);
   const created = optionalString(fm, 'created', path);
   const promoted = optionalBoolean(fm, 'promoted', path);
+  const globalId = optionalString(fm, 'globalId', path);
+  const version = optionalNumber(fm, 'version', path);
   const whenToUse = optionalString(fm, 'whenToUse', path);
   return {
     frontmatter: {
@@ -134,6 +143,8 @@ export function parseMemoryFile(raw: string, path: string): ParseResult {
       ...(tags !== undefined ? { tags } : {}),
       ...(created !== undefined ? { created } : {}),
       ...(promoted !== undefined ? { promoted } : {}),
+      ...(globalId !== undefined ? { globalId } : {}),
+      ...(version !== undefined ? { version } : {}),
       ...(whenToUse !== undefined ? { whenToUse } : {}),
     },
     body: split.body.trim(),

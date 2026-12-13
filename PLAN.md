@@ -144,13 +144,13 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 - [x] **End-of-Session-Reflexion — Struktur + Hook-Layer:** `packages/reflection` (Pipeline: Transkript → Extractor → schreiben + Index; `Extractor`-Interface; deterministischer Marker-Extraktor als Stopgap) + dsh-Hook-Layer (`registerReflection`/`collectTranscript` in dsh-memory, opt-in via `agent/disposed`, fire-and-forget). Tests `scripts/test-reflection.mjs` **13/13 grün** (Pipeline, Marker-Extraktion, Index-Regeneration, Custom-Extractor-Seam). Hinweis: bei One-Shot-Headless hängt der Hook-Abschluss vom Shutdown-Verhalten ab.
 - [x] **LLM-Extraktion:** `createLlmExtractor` (`packages/reflection/src/llm-extract.ts`) — identisches `Extractor`-Interface, OpenAI-kompatibler Endpoint via `AUGMENTARES_LLM_*`-Env (Modell-Default `default-chat`), als Option `reflection.extractor: 'llm'` neben dem Marker-Extraktor. Trennt deklaratives Wissen (fact/preference) von episodischem (experience/decision); robustes Parsing (Fences / malformed JSON / unbekannte Typen → Default/Skip); injizierbares `fetchImpl` für deterministische Tests. Hook-Trigger konfigurierbar (`reflection.trigger`: `session-end` Default / `turn-end` awaitable). Tests `scripts/test-reflection-llm.mjs` **17/17 grün** (gemocktes fetch + `reflect()`-Integration) **sowie Live-Verifikation**: echte One-Shot-Session (`turn-end`) → LLM-Extraktion → Eintrag nach `<proj>/.augmentares/` geschrieben (Typ `fact`, Scope `project`, Tags + Kebab-Name korrekt).
 
-### Phase 3 — Promotion & Prompt-Bibliothek
+### Phase 3 — Promotion & Prompt-Bibliothek — ✅ abgeschlossen 2026-12-13
 
-- [ ] Promotion-Queue: Projekt → Global, mit Diff + Freigabe (Mensch oder Reviewer-Agent)
-- [ ] Nach Freigabe: globale Skill-ID, Projektkopie wird Pointer
-- [ ] Versionierung der Skripte (Promotion = nachvollziehbarer Diff)
-- [ ] Prompt-Bibliothek nach Augmentor-Muster (benannte Prompts, stabile IDs, Revisionen, `[clipboard]`-Template; Referenz: `dsh-prompt-library` mit SQLite)
-- [ ] Test: Promotions-Flow Ende-zu-Ende, Prompt-Revisionen
+- [x] Promotion-Queue: Projekt → Global, mit Diff + Freigabe (Mensch oder Reviewer-Agent) — `packages/skills` (`queue.ts`): `proposePromotion` (Kandidaten-Pool via `findPromotionCandidates`, heuristischer `scoreCandidate`), `reviewPromotion` (`approved`/`rejected`, `reviewer` = Mensch-Name oder Reviewer-Agent-ID), persistente Queue als JSON (`<augmentaresHome>/promotion-queue.json`).
+- [x] Nach Freigabe: globale Skill-ID, Projektkopie wird Pointer — `applyPromotion` schreibt den Global-Eintrag (`scope: global`) und macht den Projekt-Eintrag zum Pointer (`promoted: true` + `globalId` + `version`, Body = Pointer-Notiz). Der Global-Eintrag ist die kanonische Fassung.
+- [x] Versionierung der Skripte (Promotion = nachvollziehbarer Diff) — `version`-Feld im Frontmatter (bei Promotion/Re-Promotion erhöht) + lesbarer `diffEntries`-Diff (Frontmatter-Feldänderungen + Body-Zeilen) je Vorschlag. Memory-Frontmatter um `globalId`/`version` erweitert (additiv, abwärtskompatibel).
+- [x] Prompt-Bibliothek nach Augmentor-Muster (benannte Prompts, stabile IDs, Revisionen, `[clipboard]`-Template) — `packages/prompts`: file-first (ein Prompt = eine `*.md`), stabile ID = `name`, `version` + `revisions[]`-Changelog, `[Variable]`-Templates via `renderPrompt` (`[clipboard]` ist ein normaler Variable-Name). Kein SQLite (local-first wie das Memory-Substrat, ADR-0003); `dsh-prompt-library` (ManoloRemiddi) diente nur als Referenz.
+- [x] Test: Promotions-Flow Ende-zu-Ende, Prompt-Revisionen — `scripts/test-promotion.mjs` **27/27 grün** (Vorschlag, Diff, Freigabe → Global + Pointer, Ablehnung, Re-Promotion/Version-Bump, Reviewer-Agent), `scripts/test-prompts.mjs` **23/23 grün** (anlegen, holen, listen, rendern, revidieren/Revisions-Historie, Fail-loud-Parse).
 
 ### Phase 4 — Surfaces & Portabilität
 

@@ -21,6 +21,8 @@ export function serializeEntry(frontmatter: MemoryFrontmatter, body: string): st
   if (frontmatter.tags !== undefined) fm.tags = frontmatter.tags;
   if (frontmatter.created !== undefined) fm.created = frontmatter.created;
   if (frontmatter.promoted !== undefined) fm.promoted = frontmatter.promoted;
+  if (frontmatter.globalId !== undefined) fm.globalId = frontmatter.globalId;
+  if (frontmatter.version !== undefined) fm.version = frontmatter.version;
   if (frontmatter.whenToUse !== undefined) fm.whenToUse = frontmatter.whenToUse;
   return `---\n${stringify(fm)}---\n\n${body.trim()}\n`;
 }

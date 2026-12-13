@@ -16,12 +16,13 @@
 # Nach erfolgreichem Lauf (Finisher):
 #   - Startskripte $DSH_HOME/bin/augmentares-web und $DSH_HOME/bin/augmentares
 #     werden angelegt (starten das passende dsh-Profil aus dem Repo).
-#   - die install.sh IM REPO wird zu update.sh umbenannt. update.sh ist dieselbe
-#     Datei und erkennt sich am Namen: UPDATE-Modus = git pull --ff-only +
-#     Installation/Build mit derselben Logik. Aufruf: cd <Repo> && bash update.sh
+#   - im Repo wird update.sh als Symlink auf install.sh angelegt (gitignored,
+#     überlebt git pull). update.sh ist dieselbe Datei und erkennt sich am
+#     Namen: UPDATE-Modus = git pull --ff-only + Installation/Build mit
+#     derselben Logik. Aufruf: cd <Repo> && bash update.sh
 #   - ein per curl geholtes install.sh außerhalb des Repos löscht sich am Ende
-#     selbst (bash install.sh aus dem Repo wird nicht gelöscht — das ist ja
-#     die umbenannte update.sh).
+#     selbst (bash install.sh aus dem Repo wird nicht gelöscht — es ist die
+#     getrackte Datei im Repo-Root, auf die update.sh verlinkt).
 #
 # Idempotent: beliebig oft erneut aufrufbar. Erkannte Zustände (Repo vorhanden,
 # Node ok, .env gefüllt, Build vorhanden) werden übersprungen bzw. ersetzt.
@@ -53,7 +54,7 @@ NVM_INSTALL_SH="https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
 INSTALL_LOG="$DSH_HOME_DIR/augmentares-install.log"
 
-# update.sh = umbenannte install.sh → UPDATE-Modus (git pull + Install/Build)
+# update.sh = Symlink auf install.sh → UPDATE-Modus (git pull + Install/Build)
 UPDATE=0
 [[ "${0##*/}" == "update.sh" ]] && UPDATE=1
 
@@ -114,7 +115,7 @@ log_install() { # log_install <typ> <pfad> <beschreibung> — idempotent (gleich
 
 finalize() { # finalize <pfad-zum-gerade-ausgeführten-Skript> — letzter Schritt
   # 1) Startskripte in $DSH_HOME/bin
-  # 2) Repo-Kopie install.sh → update.sh (nur im Install-Modus)
+  # 2) Symlink update.sh → install.sh im Repo (nur im Install-Modus)
   # 3) curl-geholtes Skript außerhalb des Repos selbst löschen (nur Install-Modus)
   local self="$1" cand="" self_abs="" bindir="$DSH_HOME_DIR/bin"
 
@@ -141,8 +142,8 @@ EOF
   fi
 
   if (( UPDATE == 0 )) && [[ -f "$REPO_DIR/install.sh" ]]; then
-    mv "$REPO_DIR/install.sh" "$REPO_DIR/update.sh" \
-      && say "✓ Repo: install.sh → update.sh umbenannt (Update später: cd $REPO_DIR && bash update.sh)."
+    ln -sfn install.sh "$REPO_DIR/update.sh" \
+      && say "✓ Repo: update.sh als Symlink auf install.sh angelegt (Update später: cd $REPO_DIR && bash update.sh)."
   fi
 
   # $0 mit Pfad → explizit aufgerufen; ohne Pfad nur ./<name> wenn vorhanden

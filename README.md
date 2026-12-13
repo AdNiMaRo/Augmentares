@@ -64,7 +64,8 @@ wenn `node_modules` aktueller als `package-lock.json` ist und keine Quelle
 neuer als der letzte Build; `--rebuild` erzwingt beide.
 
 Am Ende legt der Installer zwei **Startskripte** unter `$DSH_HOME/bin/` an und
-benennt die `install.sh` im Repo zu **`update.sh`** um:
+`update.sh` im Repo als **Symlink auf `install.sh`** (gitignored — überlebt
+`git pull`, im Gegensatz zu einem Umbenennen):
 
 ```sh
 ~/.dsh/bin/augmentares-web            # Web-GUI (Profil augmentares-web)
@@ -72,8 +73,8 @@ benennt die `install.sh` im Repo zu **`update.sh`** um:
 ```
 
 Ein per curl geholtes `install.sh` außerhalb des Repos löscht sich am Ende
-selbst (das `bash install.sh` aus dem Repo-Root überlebt nicht — es ist ja
-gerade die umbenannte `update.sh`).
+selbst (das getrackte `install.sh` im Repo-Root wird nicht gelöscht — auf es
+verlinkt ja `update.sh`).
 
 #### Update
 

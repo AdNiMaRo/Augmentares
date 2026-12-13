@@ -4,6 +4,9 @@ dist/
 *.tsbuildinfo
 .augmentares-build-stamp
 
+# Vom Installer angelegter Symlink auf install.sh (lokal, überlebt git pull)
+/update.sh
+
 # Lokale dsh-Home-States (Container-Tests; User nutzen ~/.dsh)
 .dsh-home/
 

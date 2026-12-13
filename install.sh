@@ -182,43 +182,133 @@ say ""
 say "=== Model-Routing (.env) ==="
 ENV_FILE="$REPO_DIR/.env"
 if [[ ! -f "$ENV_FILE" ]]; then
-  cat > "$ENV_FILE" <<'EOF'
+  cat > "$ENV_FILE" <<'EOENV'
 # Augmentares model routing — konsumiert von profiles/*/cordis.patch.yml
 AUGMENTARES_LLM_BASE_URL=
 AUGMENTARES_LLM_API_KEY=
 # AUGMENTARES_LLM_MODEL=default-chat
-EOF
+EOENV
 fi
 env_get() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-; }
+set_env() { # set_env <key> <wert> — ersetzt vorhandene Zeile oder hängt sie an
+  local k="$1" v="${2//&/\\&}"
+  if grep -q "^$k=" "$ENV_FILE"; then
+    sed -i "s|^$k=.*|$k=$v|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$k" "$v" >> "$ENV_FILE"
+  fi
+}
 BASE="$(env_get AUGMENTARES_LLM_BASE_URL)"
 KEY="$(env_get AUGMENTARES_LLM_API_KEY)"
+MODEL="$(env_get AUGMENTARES_LLM_MODEL)"
 if [[ -n "$BASE" && -n "$KEY" ]]; then
   say "✓ .env ist gefüllt: $BASE"
 else
   if [[ "$YES" == 1 ]]; then
     die ".env ist unvollständig. Trage in $REPO_DIR/.env ein: AUGMENTARES_LLM_BASE_URL (OpenAI-kompatibler /v1-Endpoint, von DIESEr Maschine aus erreichbar) und AUGMENTARES_LLM_API_KEY (bei Gateways ohne Auth genügt ein Platzhalter). Danach install.sh erneut aufrufen."
   fi
-  say "Der LLM-Endpoint muss von dieser Maschine aus erreichbar sein (OpenAI-kompatibel)."
-  while :; do
-    ask "AUGMENTARES_LLM_BASE_URL (z. B. https://router.example.com/v1 oder http://127.0.0.1:11434/v1):" ""
-    [[ -n "$REPLY" ]] && { BASE="$REPLY"; break; }
-    say "  (darf nicht leer sein)"
-  done
-  while :; do
-    ask "AUGMENTARES_LLM_API_KEY (Platzhalter genügt, wenn das Gateway keine Auth verlangt):" ""
-    [[ -n "$REPLY" ]] && { KEY="$REPLY"; break; }
-    say "  (darf nicht leer sein)"
-  done
-  set_env() { # set_env <key> <wert> — ersetzt vorhandene Zeile oder hängt sie an
-    local k="$1" v="${2//&/\\&}"
-    if grep -q "^$k=" "$ENV_FILE"; then
-      sed -i "s|^$k=.*|$k=$v|" "$ENV_FILE"
-    else
-      printf '%s=%s\n' "$k" "$v" >> "$ENV_FILE"
-    fi
+
+  ask_editable() { # ask_editable <variablenname> <frage> <aktuell> — nur nicht-leere Antwort überschreibt
+    local __var="$1" __q="$2" __cur="$3" __ans
+    if [[ "$YES" == 1 ]]; then [[ -n "$__cur" ]] && printf -v "$__var" '%s' "$__cur"; return 0; fi
+    printf '%s [%s] ' "$__q" "$__cur"
+    read -r __ans
+    [[ -n "$__ans" ]] && printf -v "$__var" '%s' "$__ans"
   }
+
+  pick_own() { # LLM-Endpunkt selbst angeben
+    BASE=""; KEY=""
+    ask "Basis-URL (OpenAI-kompatibel, inkl. /v1, von dieser Maschine aus erreichbar):" ""
+    BASE="$REPLY"
+    ask "API-Key (Platzhalter genügt, wenn das Gateway keine Auth verlangt):" ""
+    KEY="$REPLY"
+  }
+
+  pick_local() { # Untermenü: lokale Engines
+    say ""
+    say "  [1] Ollama     — http://127.0.0.1:11434/v1"
+    say "  [2] vLLM       — http://127.0.0.1:8000/v1"
+    say "  [3] LM Studio  — http://127.0.0.1:1234/v1"
+    say "  [4] Anderes lokal (selbst angeben)"
+    ask "Wahl [1/2/3/4]:" "1"
+    case "$REPLY" in
+      2) BASE="http://127.0.0.1:8000/v1"; KEY="vllm" ;;
+      3) BASE="http://127.0.0.1:1234/v1"; KEY="lmstudio" ;;
+      4) pick_own ;;
+      *) BASE="http://127.0.0.1:11434/v1"; KEY="ollama" ;;
+    esac
+  }
+
+  pick_cloud() { # Untermenü: Cloud-Anbieter
+    say ""
+    say "  [1] DeepSeek       — https://api.deepseek.com/v1"
+    say "  [2] OpenRouter     — https://openrouter.ai/api/v1"
+    say "  [3] OpenAI         — https://api.openai.com/v1"
+    say "  [4] Olares Router  — URL deiner Installation (in-Cluster oder extern)"
+    say "  [5] Anderer Anbieter (selbst angeben)"
+    ask "Wahl [1/2/3/4/5]:" "1"
+    case "$REPLY" in
+      2) BASE="https://openrouter.ai/api/v1"; KEY="" ;;
+      3) BASE="https://api.openai.com/v1";    KEY="" ;;
+      4) BASE=""; KEY=""
+         ask "Basis-URL deines Olares-Routers (Beispiel: https://router.example.com/v1):" ""
+         BASE="$REPLY"
+         ask "API-Key (Router-Key aus den Olares-Einstellungen):" ""
+         KEY="$REPLY" ;;
+      5) pick_own ;;
+      *) BASE="https://api.deepseek.com/v1"; KEY=""; MODEL="deepseek-chat" ;;
+    esac
+  }
+
+  while :; do
+    say ""
+    say "Woher kommt das LLM? (OpenAI-kompatibel, von dieser Maschine aus erreichbar)"
+    say "  [1] LLM-Endpunkt selbst angeben"
+    say "  [2] Lokale Engines"
+    say "  [3] Cloud-Anbieter"
+    ask "Wahl [1/2/3]:" "1"
+    case "$REPLY" in
+      2) pick_local ;;
+      3) pick_cloud ;;
+      *) pick_own ;;
+    esac
+
+    # Feinabstimmung — alle Werte mit aktuellem Stand als Default überschreibbar.
+    say ""
+    ask_editable BASE "Basis-URL:" "$BASE"
+    ask_editable KEY "API-Key:" "$KEY"
+    ask_editable MODEL "Modell/Route (leer = Gateway-Default, z. B. default-chat):" "$MODEL"
+
+    # Prüfung vor Übernahme. EOF-Schutz: ohne Eingabe kanalisieren würde der
+    # Loop endlos mit dem Default weiterlaufen — dann sauber abbrechen.
+    while ! [[ "$BASE" =~ ^https?://[^[:space:]]+$ ]]; do
+      say "  (Basis-URL muss mit http:// oder https:// beginnen — ohne Leerzeichen)"
+      printf 'Basis-URL [%s] ' "$BASE"
+      read -r answer || die "Eingabe-Ende (EOF) bei der URL-Prüfung. Wert manuell in $ENV_FILE eintragen, dann install.sh erneut aufrufen."
+      [[ -n "$answer" ]] && BASE="$answer"
+    done
+    while [[ -z "$KEY" ]]; do
+      say "  (API-Key darf nicht leer sein — Platzhalter genügt, wenn keine Auth nötig ist)"
+      printf 'API-Key [%s] ' "$KEY"
+      read -r answer || die "Eingabe-Ende (EOF) bei der Key-Prüfung. Wert manuell in $ENV_FILE eintragen, dann install.sh erneut aufrufen."
+      [[ -n "$answer" ]] && KEY="$answer"
+    done
+
+    say ""
+    say "Übernahme in $ENV_FILE:"
+    say "  AUGMENTARES_LLM_BASE_URL=$BASE"
+    say "  AUGMENTARES_LLM_API_KEY=$KEY"
+    [[ -n "$MODEL" ]] && say "  AUGMENTARES_LLM_MODEL=$MODEL"
+    printf 'Übernehmen? [J/n] '
+    read -r answer
+    case "${answer,,}" in n|nein) say "  (zurück zum Menü)"; continue ;; *) break ;; esac
+  done
+
   set_env AUGMENTARES_LLM_BASE_URL "$BASE"
   set_env AUGMENTARES_LLM_API_KEY "$KEY"
+  if [[ -n "$MODEL" ]]; then
+    set_env AUGMENTARES_LLM_MODEL "$MODEL"
+  fi
   say "✓ .env geschrieben."
 fi
 

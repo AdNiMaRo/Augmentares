@@ -17,6 +17,7 @@ WORKDIR /opt/augmentares
 # Lockfile + alle Workspace-package.json vor npm ci (Workspaces-Auflösung);
 # postinstall (apply-vendor-patches.mjs) läuft schon hier.
 COPY package.json package-lock.json ./
+COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY scripts ./scripts
 RUN npm ci
@@ -31,6 +32,9 @@ FROM node:24-bookworm-slim
 WORKDIR /opt/augmentares
 
 COPY --from=build --chown=1000:1000 /opt/augmentares /opt/augmentares
+# Legacy-Builder behält den Owner des Zielverzeichnisses (WORKDIR = root);
+# der .env-Scaffold im Entry-Point braucht aber schreibbares /opt/augmentares.
+RUN chown 1000:1000 /opt/augmentares
 COPY --chown=1000:1000 docker-entrypoint.sh /usr/local/bin/augmentares-entrypoint
 RUN chmod 0755 /usr/local/bin/augmentares-entrypoint
 

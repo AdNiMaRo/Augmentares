@@ -1,0 +1,87 @@
+apiVersion: v3
+olaresManifest.version: '0.12.0'
+olaresManifest.type: app
+metadata:
+  name: augmentares
+  appid: augmentares
+  title: Augmentares
+  description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
+  icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
+  version: 0.1.0
+  categories:
+    - agents
+  tags:
+    - agent
+    - memory
+spec:
+  versionName: "0.1.0"
+  runAsUser: true
+  fullDescription: |
+    Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
+    mit 2×2-Memory-Architektur: global / User / Projekt × deklaratorisch /
+    episodisch. Progressive Disclosure, Promotion Projekt→Global und eine
+    Session-Reflection am Ende jeder Sitzung.
+
+    **Highlights**
+    - Memory-Plugins (search_memory + memory-as-skills), Wurzeln unter
+      ~/.augmentares bzw. <project>/.augmentares
+    - Zero-Config-Router-Anbindung über Caller-Header (x-caller-appid)
+    - Web-GUI (dsh-web) als Olares-Entrance
+
+    **Voraussetzungen**
+    - Olares >= 1.12.7
+    - Router-App installiert (Dependency `router`)
+    - Arch: amd64
+  upgradeDescription: |
+    **Augmentares 0.1.0**
+
+    - Erstes Release als Olares-App (Web-Surface, Router-Anbindung).
+  developer: AdNiMaRo
+  submitter: AdNiMaRo
+  locale:
+    - en-US
+    - de-DE
+  requiredCpu: 200m
+  limitedCpu: "4"
+  requiredMemory: 512Mi
+  limitedMemory: 4Gi
+  requiredDisk: 1Gi
+  limitedDisk: 20Gi
+  supportArch:
+    - amd64
+permission:
+  appData: true
+entrances:
+  - name: augmentares
+    host: augmentares-svc
+    port: 8080
+    title: Augmentares
+    icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
+    authLevel: private
+    openMethod: window
+options:
+  mobileSupported: true
+  apiTimeout: 0
+  dependencies:
+    - name: olares
+      version: '>=1.12.7-0'
+      type: system
+    - name: router
+      version: '>=1.0.0'
+      type: application
+workloadReplicas:
+  augmentares: 1
+envs:
+  - envName: TIMEZONE
+    required: true
+    applyOnChange: true
+    valueFrom:
+      envName: OLARES_USER_TIMEZONE
+    description: "Zeitzone für Harness und Reflection (IANA-Name, z. B. Europe/Berlin)"
+  - envName: AUGMENTARES_LLM_MODEL
+    type: string
+    required: false
+    applyOnChange: true
+    editable: true
+    default: ""
+    description: "Modell-ID auf dem Gateway. Leer = Auto-Resolve (erstes Chat-Modell aus /v1/models)"

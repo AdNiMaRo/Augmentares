@@ -1,0 +1,12 @@
+# Build-Kontext slimmen: alles, was npm ci / tsc nicht brauchen.
+.git
+node_modules
+**/node_modules
+.dsh-home
+.env
+**/dist
+chart/
+docs/
+tests/
+install.sh
+*.log

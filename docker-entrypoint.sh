@@ -1,0 +1,86 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
+# Augmentares Container-Entry-Point.
+#
+# Reihenfolge: Modell-Auflösung → .env-Gerüst (setup-profile-Validierung)
+# → Profil-Seed (idempotent) → Pod-IP ermitteln → dsh-web exec.
+#
+# Env (vom Chart gesetzt):
+#   AUGMENTARES_LLM_BASE_URL      PFLICHT, z. B. https://router.<zone>/v1
+#   AUGMENTARES_LLM_API_KEY       Default 'augmentares' (Router toleriert Platzhalter)
+#   AUGMENTARES_LLM_MODEL         leer → Auto-Resolve vom Gateway
+#   AUGMENTARES_OLARES_APP_ID     x-caller-appid (Default 'augmentares')
+#   AUGMENTARES_BFL_USER          x-bfl-user (Olares-Username)
+#   DSH_TRUSTED_HOST              öffentlicher Entrance-Host (PFLICHT)
+#   DSH_TRUSTED_HOST_LOCAL        LAN-Variante <prefix>.<user>.olares.local (optional)
+#   PORT                          Default 8080
+#   DSH_HOME                      Default /data/dsh-home
+set -eu
+
+APP_DIR="${APP_DIR:-/opt/augmentares}"
+PORT="${PORT:-8080}"
+export DSH_HOME="${DSH_HOME:-/data/dsh-home}"
+
+log() { printf '[augmentares] %s\n' "$*"; }
+
+# --- 1) Modell auto-auflösen (Override gewinnt) ----------------------------
+if [ -z "${AUGMENTARES_LLM_MODEL:-}" ]; then
+  resolved="$(node "$APP_DIR/scripts/resolve-model.mjs" 2>/dev/null || true)"
+  if [ -n "$resolved" ]; then
+    AUGMENTARES_LLM_MODEL="$resolved"
+    export AUGMENTARES_LLM_MODEL
+    log "Modell auto-aufgelöst: $AUGMENTARES_LLM_MODEL"
+  else
+    log "Warnung: Modell-Auflösung fehlgeschlagen — Fallback 'default-chat'"
+  fi
+fi
+
+# --- 2) .env-Gerüst ----------------------------------------------------------
+# setup-profile.mjs validiert .env am Repo-Root (BASE_URL/API_KEY nicht leer);
+# der Patch-Layer liest process.env zur Laufzeit. Frisch auf dem Image-
+# Dateisystem (uid 1000, --chown beim COPY) geschrieben.
+ENV_FILE="$APP_DIR/.env"
+if [ ! -s "$ENV_FILE" ]; then
+  : "${AUGMENTARES_LLM_BASE_URL:?AUGMENTARES_LLM_BASE_URL ist nicht gesetzt}"
+  {
+    printf 'AUGMENTARES_LLM_BASE_URL=%s\n' "$AUGMENTARES_LLM_BASE_URL"
+    printf 'AUGMENTARES_LLM_API_KEY=%s\n' "${AUGMENTARES_LLM_API_KEY:-augmentares}"
+    printf 'AUGMENTARES_LLM_MODEL=%s\n' "${AUGMENTARES_LLM_MODEL:-}"
+  } > "$ENV_FILE"
+fi
+
+# --- 3) Profil seeden ---------------------------------------------------------
+# Idempotent: existiert das Profil, wird nur der Patch-Layer neu kopiert und
+# der @augmentares/dsh-memory-Symlink gesetzt (Self-Healing bei Upgrades).
+node "$APP_DIR/scripts/setup-profile.mjs"
+
+# --- 4) Bind-Adresse -----------------------------------------------------------
+# dsh-web lehnt Wildcard-Hosts ab; die konkrete Pod-IP genügt (Service routet
+# darauf, der Trust-Fence akzeptiert Loopback + Trusted-Hosts).
+HOST_IP="$(hostname -i 2>/dev/null | awk '{print $1}' || true)"
+if [ -z "$HOST_IP" ]; then
+  HOST_IP="$(node -e '
+    const os = require("node:os");
+    for (const ifaces of Object.values(os.networkInterfaces()))
+      for (const a of ifaces ?? [])
+        if (a.family === "IPv4" && !a.internal) { console.log(a.address); process.exit(0); }
+    process.exit(1);
+  ' 2>/dev/null || true)"
+fi
+if [ -z "$HOST_IP" ]; then
+  log "Fehler: keine IPv4-Adresse ermittelbar"
+  exit 1
+fi
+
+: "${DSH_TRUSTED_HOST:?DSH_TRUSTED_HOST ist nicht gesetzt}"
+TRUSTED_LOCAL="${DSH_TRUSTED_HOST_LOCAL:-$DSH_TRUSTED_HOST}"
+
+# --- 5) Start -------------------------------------------------------------------
+log "dsh-web auf ${HOST_IP}:${PORT} (trusted: ${DSH_TRUSTED_HOST}, ${TRUSTED_LOCAL})"
+exec node "$APP_DIR/node_modules/@deepseek-ai/dsh/lib/bin.js" \
+  --profile augmentares-web \
+  --no-open \
+  --host "$HOST_IP" \
+  --port "$PORT" \
+  --trusted-host "$DSH_TRUSTED_HOST" \
+  --trusted-host "$TRUSTED_LOCAL"

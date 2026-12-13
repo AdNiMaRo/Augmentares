@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Augmentares — Olares-App-Image.
+#
+# Build:   docker buildx build --platform linux/amd64 \
+#            -t ghcr.io/adnimaroma/augmentares:0.1.0 --push .
+# Runtime: Entry-Point seedet .env + Profil, löst das Modell auf, startet
+#          dsh-web auf der Pod-IP (Service-Port 8080).
+#
+# uid 1000 durchgehend: Chart securityContext 1000/1000 + fsGroup 1000,
+# Manifest spec.runAsUser: true, Root-Init chown non-rekursiv.
+
+# ---- Build-Stage: npm ci + Workspace-Build (tsc) ----------------------------
+# node 24: dsh deklariert engines ^24.22.3 (22 ging empirisch, 24 ist Support).
+FROM node:24-bookworm-slim AS build
+WORKDIR /opt/augmentares
+
+# Lockfile + alle Workspace-package.json vor npm ci (Workspaces-Auflösung);
+# postinstall (apply-vendor-patches.mjs) läuft schon hier.
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY scripts ./scripts
+RUN npm ci
+
+# Quellenbaum komplett (profiles/ wird zur Laufzeit von setup-profile.mjs
+# gebraucht) + Build.
+COPY profiles ./profiles
+RUN npm run build
+
+# ---- Runtime-Stage -------------------------------------------------------------
+FROM node:24-bookworm-slim
+WORKDIR /opt/augmentares
+
+COPY --from=build --chown=1000:1000 /opt/augmentares /opt/augmentares
+COPY --chown=1000:1000 docker-entrypoint.sh /usr/local/bin/augmentares-entrypoint
+RUN chmod 0755 /usr/local/bin/augmentares-entrypoint
+
+ENV HOME=/data \
+    DSH_HOME=/data/dsh-home \
+    PORT=8080
+
+USER 1000:1000
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/augmentares-entrypoint"]

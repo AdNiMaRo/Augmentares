@@ -10,7 +10,10 @@
 #                              für Gateways ohne Auth (In-Cluster-Proxy, Ollama, lokales
 #                              vLLM) genügt ein Platzhalter — pi-ai sendet ihn als Bearer,
 #                              der Gateway ignoriert ihn bzw. stampft die Identität selbst.
-#   AUGMENTARES_LLM_MODEL      Modell- oder Route-Name (Default: default-chat; muss in models stehen)
+#   AUGMENTARES_LLM_MODEL      Modell- oder Route-Name; leer → Auto-Resolve vom
+#                              Gateway (Entry-Point setzt es vor dem Start)
+#   AUGMENTARES_OLARES_APP_ID  x-caller-appid für den Router-Edge (Default: augmentares)
+#   AUGMENTARES_BFL_USER       x-bfl-user (Olares-Username) für den Router-Edge
 #
 # Warum pi-ai + openai-completions: damit bleibt der Harness model-agnostisch —
 # jeder OpenAI-kompatible Gateway (Olares Router, vLLM, Ollama, DeepSeek, …)
@@ -25,11 +28,21 @@
         api: openai-completions
         baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
         apiKeyEnv: !!js process.env.AUGMENTARES_LLM_API_KEY && 'AUGMENTARES_LLM_API_KEY'
+        # Router-Identität: der Edge-Gateway authentisiert Apps per Caller-Headern
+        # statt per Key (Lares-Muster, packages/core/router/gateway.js). Der
+        # Bearer-Wert bleibt Platzhalter — pi-ai-Schema verlangt ein apiKeyEnv.
+        # Leerer Fallback auf '' hält das z.dict(z.string())-Schema gültig.
+        headers:
+          x-caller-appid: !!js process.env.AUGMENTARES_OLARES_APP_ID || 'augmentares'
+          x-bfl-user: !!js process.env.AUGMENTARES_BFL_USER || ''
         # Hand-deklarierte Gateways haben keinen installierten Katalog — die
-        # Modell-Liste ist Pflicht. IDs müssen zu AUGMENTARES_LLM_MODEL passen
-        # oder hier ergänzt werden (pro User/Gateway konfigurierbar).
+        # Modell-Liste ist Pflicht. Der Entry-Point löst das Modell vor dem
+        # Start auf (Gateway /v1/models, erstes Chat-Modell) und exportiert es.
+        # Override per AUGMENTARES_LLM_MODEL (Chart-Env oder .env).
+        # Hinweis: !!js ist im Include-Dialekt nur ein SKALAR-Tag (identify:
+        # isJsExpr) — nicht am Sequence-Node taggen, sondern am id-Skalar.
         models:
-          - id: default-chat
+          - id: !!js process.env.AUGMENTARES_LLM_MODEL || 'default-chat'
         # pi-ai-Default wäre 128000 — viele Gateways/Backends haben niedrigere
         # Limits (Router default-chat: 40960). Konservativer Wert, pro Gateway
         # bei Bedarf erhöhen.

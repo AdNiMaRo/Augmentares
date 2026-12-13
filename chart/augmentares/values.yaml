@@ -1,0 +1,19 @@
+# Augmentares — Werte.
+# Image-Tag == Chart.yaml version == OlaresManifest metadata.version.
+
+image: ghcr.io/adnimaroma/augmentares:0.1.0
+imagePullPolicy: IfNotPresent
+
+augmentares:
+  llm:
+    # "" → Auto-Resolve vom Gateway (erstes Chat-Modell aus /v1/models).
+    # Explizite ID setzt das Modell fest, z. B.
+    # "Olares/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF:AD-IQ4_XS".
+    model: ""
+    # Der Router authentisiert per Caller-Headern; der Bearer-Wert ist ein
+    # Platzhalter (pi-ai-Schema verlangt ein apiKeyEnv). Echter Key optional.
+    apiKey: augmentares
+
+workloads:
+  augmentares:
+    replicaCount: 1

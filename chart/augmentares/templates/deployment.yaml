@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: augmentares
+  labels:
+    app.kubernetes.io/name: augmentares
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.workloads.augmentares.replicaCount }}
+  # hostPath-Volume: RWO-Charakter → kein Rollout-Überlappung.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: augmentares
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: augmentares
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        # Root-Init: App-Data-Verzeichnisse anlegen und uid 1000 gehören.
+        # Bewusst NON-REKURSIV (run-as-user-Ref): nur die frisch erzeugten
+        # Pfade, nie ein bestehender Baum.
+        - name: fix-data-perms
+          image: docker.io/beclab/aboveos-busybox:1.37.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              mkdir -p /appdata/data/dsh-home /appdata/data/workspace /appdata/data/projects /appdata/data/.augmentares
+              chown 1000:1000 /appdata/data /appdata/data/dsh-home /appdata/data/workspace /appdata/data/projects /appdata/data/.augmentares
+          volumeMounts:
+            - name: app-data
+              mountPath: /appdata
+      containers:
+        - name: augmentares
+          image: {{ .Values.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: TZ
+              value: {{ .Values.olaresEnv.TIMEZONE | quote }}
+            - name: HOME
+              value: /data
+            - name: DSH_HOME
+              value: /data/dsh-home
+            - name: AUGMENTARES_LLM_BASE_URL
+              value: {{ printf "https://router.%s/v1" .Values.user.zone | quote }}
+            - name: AUGMENTARES_LLM_API_KEY
+              value: {{ .Values.augmentares.llm.apiKey | quote }}
+            - name: AUGMENTARES_LLM_MODEL
+              value: {{ .Values.augmentares.llm.model | quote }}
+            - name: AUGMENTARES_OLARES_APP_ID
+              value: "augmentares"
+            - name: AUGMENTARES_BFL_USER
+              value: {{ .Values.bfl.username | quote }}
+            # dsh-web-Trust-Fence: öffentlicher Entrance + LAN-Variante
+            # <prefix>.<user>.olares.local (Lares-Muster).
+            - name: DSH_TRUSTED_HOST
+              value: {{ .Values.domain.augmentares | quote }}
+            - name: DSH_TRUSTED_HOST_LOCAL
+              value: {{ printf "%s.%s.olares.local" (splitList "." .Values.domain.augmentares | first) .Values.bfl.username | quote }}
+          # Plain dsh-web hat keine unauthentifizierten 200-Routen
+          # (/api/health ist Lares-eigen) → tcpSocket.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          volumeMounts:
+            - name: app-data
+              mountPath: /data
+              subPath: data
+      volumes:
+        - name: app-data
+          hostPath:
+            path: {{ .Values.userspace.appData }}
+            type: DirectoryOrCreate

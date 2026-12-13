@@ -1,0 +1,6 @@
+apiVersion: v2
+name: augmentares
+description: Agent-Harness mit 2×2-Memory-Architektur, verdrahtet auf den Olares Router
+type: application
+version: 0.1.0
+appVersion: 0.1.0

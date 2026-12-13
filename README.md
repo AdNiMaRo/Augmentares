@@ -41,6 +41,25 @@ see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist
 
 Voraussetzungen: **Node.js ≥ 22** (verifiziert; dsh deklariert ^24.22.3 || >=26.13.1), git. Alles andere kommt aus dem Repo.
 
+### Empfohlen: Installer
+
+Eine Datei holen und ausführen — interaktiv, root-frei, idempotent
+(bei erneutem Aufruf setzt der Installer nahtlos fort; er erkennt Repo,
+Node, Build, Profile und gefüllte `.env`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/install.sh -o install.sh
+bash install.sh
+```
+
+Der Installer clones (falls nicht im Repo), prüft Node ≥ 22 (bei Bedarf:
+**nvm ohne root** oder NodeSource mit sudo — deine Wahl, Abbruch jederzeit),
+installiert, baut, legt beide Profile an und fragt das Model-Routing interaktiv
+ab. `--yes` läuft komplett ohne Rückfragen (bei Problemen Abbruch mit Hinweis).
+Außerhalb des Repos nutzbar; im Repo-Root genügt `bash install.sh`.
+
+### Manuell
+
 ```sh
 git clone https://github.com/AdNiMaRo/Augmentares.git
 cd Augmentares

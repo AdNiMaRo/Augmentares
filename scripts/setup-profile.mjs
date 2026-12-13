@@ -12,7 +12,7 @@
 // angelegt; ein leerer AUGMENTARES_LLM_BASE_URL bricht laut ab (Fail-Loud,
 // wie bei allen Vendor-Patches).
 
-import { existsSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -59,6 +59,19 @@ for (const { name, template } of PROFILES) {
   if (!existsSync(patchSrc)) fail(`Patch-Layer fehlt im Repo: ${patchSrc}`);
   copyFileSync(patchSrc, patchDst);
   console.log(`[setup-profile] Patch-Layer kopiert: ${patchDst}`);
+
+  // Plugin-Auflösung: der cordis-Loader löst Patch-Einträge am nächsten
+  // package.json-Vorfahren des Profilverzeichnisses auf (d. h. am Profil
+  // selbst). Liegt DSH_HOME außerhalb des Repos (Normalfall: ~/.dsh), ist
+  // das Repo-node_modules unauffindbar → @augmentares/dsh-memory ins
+  // Profil verlinken. Idempotent (Link wird ersetzt).
+  const pluginSrc = join(REPO, 'node_modules', '@augmentares', 'dsh-memory');
+  if (!existsSync(pluginSrc)) fail(`@augmentares/dsh-memory nicht in ${REPO}/node_modules — zuerst 'npm install' + 'npm run build' ausführen.`);
+  const linkDst = join(profileDir, 'node_modules', '@augmentares', 'dsh-memory');
+  mkdirSync(dirname(linkDst), { recursive: true });
+  rmSync(linkDst, { recursive: true, force: true });
+  symlinkSync(pluginSrc, linkDst, 'dir');
+  console.log(`[setup-profile] Plugin-Link: ${linkDst} → ${pluginSrc}`);
 }
 
 // .env-Gerüst (Repo-Root, gitignoret). Leere Pflichtwerte = lauter Abbruch.

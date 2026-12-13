@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
+#
+# Augmentares — interaktiver Installer.
+#
+#   bash install.sh          interaktiv: fragt bei Problemen, sonst Defaults
+#   bash install.sh --yes    ohne Rückfragen; bei Problemen Abbruch mit Hinweis
+#
+# Aufruf aus dem Repo-Root ODER standalone (z. B. per curl geholt): im
+# zweiten Fall wird ./Augmentares geklont und dort installiert.
+#
+# Idempotent: beliebig oft erneut aufrufbar. Erkannte Zustände (Repo vorhanden,
+# Node ok, .env gefüllt, Build vorhanden) werden übersprungen bzw. ersetzt.
+# Ein Abbruch in einem Schritt schadet nichts — der nächste Aufruf setzt
+# nahtlos fort.
+#
+# Node-Installation ohne root: nvm (nutzerlokal). Mit sudo: NodeSource.
+# Die Wahl trifft der Nutzer; Abbruch ist jederzeit möglich.
+#
+# Überschreibbare Variablen:
+#   AUGMENTARES_REPO_URL      (Default: https://github.com/AdNiMaRo/Augmentares.git)
+#   AUGMENTARES_REPO_BRANCH   (Default: main)
+#   AUGMENTARES_CLONE_DIR     (Default: ./Augmentares, nur im Standalone-Modus)
+
+set -uo pipefail
+
+REPO_URL="${AUGMENTARES_REPO_URL:-https://github.com/AdNiMaRo/Augmentares.git}"
+BRANCH="${AUGMENTARES_REPO_BRANCH:-main}"
+CLONE_DIR="${AUGMENTARES_CLONE_DIR:-./Augmentares}"
+MIN_NODE_MAJOR=22
+TARGET_NODE=22
+NVM_INSTALL_SH="https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh"
+
+YES=0
+for arg in "$@"; do
+  case "$arg" in
+    -y|--yes) YES=1 ;;
+    -h|--help)
+      sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unbekanntes Argument: $arg  (erlaubt: --yes, --help)" >&2
+      exit 2
+      ;;
+  esac
+done
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf '\033[33m!\033[0m %s\n' "$*"; }
+die()  { say ""; warn "$*"; say ""; say "Abbruch. (install.sh erneut aufrufen — der nächste Lauf setzt nahtlos fort.)"; exit 1; }
+
+is_repo() { [[ -f "$1/package.json" && -d "$1/packages/dsh-memory" && -f "$1/scripts/setup-profile.mjs" ]]; }
+
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
+ask() { # ask <frage> <default> → Antwort in REPLY (Default sichtbar in Klammern)
+  local answer
+  if [[ "$YES" == 1 ]]; then REPLY="$2"; return 0; fi
+  if [[ -n "$2" ]]; then
+    printf '%s [%s] ' "$1" "$2"
+  else
+    printf '%s ' "$1"
+  fi
+  read -r answer
+  REPLY="${answer:-$2}"
+}
+
+confirm_no() { # confirm_no <frage> → 0 wenn "ja" (Default nein; --yes → nein)
+  local answer
+  if [[ "$YES" == 1 ]]; then return 1; fi
+  printf '%s [J/n] ' "$*"
+  read -r answer
+  case "${answer,,}" in n|nein) return 1 ;; *) return 0 ;; esac
+}
+
+# ---------------------------------------------------------------- Repository
+say "=== Repo ==="
+if is_repo "$PWD"; then
+  REPO_DIR="$PWD"
+  say "Repo-Modus: $(cd "$REPO_DIR" && pwd)"
+else
+  if is_repo "$CLONE_DIR"; then
+    REPO_DIR="$(cd "$CLONE_DIR" && pwd)"
+    say "Vorhandener Klon wird genutzt: $REPO_DIR"
+  elif [[ -d "$CLONE_DIR/.git" ]]; then
+    # Teil-Klon (z. B. von einem abgebrochenen earlier Lauf): aktualisieren statt neu klonen.
+    say "Vorhandener Klon in $CLONE_DIR (evtl. unvollständig) — git pull …"
+    git -C "$CLONE_DIR" pull --ff-only || warn "git pull scheiterte — vorhandener Stand wird trotzdem genutzt."
+    is_repo "$CLONE_DIR" || die "'$CLONE_DIR' ist ein git-Repo, aber kein Augmentares-Repo. Verzeichnis prüfen oder AUGMENTARES_CLONE_DIR setzen."
+    REPO_DIR="$(cd "$CLONE_DIR" && pwd)"
+    say "Klon genutzt: $REPO_DIR"
+  else
+    if [[ -e "$CLONE_DIR" && -n "$(ls -A "$CLONE_DIR" 2>/dev/null)" ]]; then
+      if [[ "$YES" == 1 ]]; then
+        die "'$CLONE_DIR' ist nicht leer, aber kein Augmentares-Repo. Verzeichnis aufräumen oder AUGMENTARES_CLONE_DIR setzen."
+      fi
+      say "'$CLONE_DIR' existiert, ist nicht leer, aber kein Augmentares-Repo."
+      ask "Dort trotzdem klonen (Inhalt wird nicht gelöscht, aber git clone verlangt ein leeres Ziel bzw. ein git-Repo)?" "n"
+      [[ "$REPLY" == "n" ]] && die "Abbruch vom Nutzer. Option: install.sh aus dem Repo-Root starten oder AUGMENTARES_CLONE_DIR setzen."
+    fi
+    command -v git >/dev/null 2>&1 || die "git ist nicht installiert. git installieren (z. B. sudo apt-get install git), dann erneut starten."
+    say "Klone $REPO_URL (Branch $BRANCH) nach $CLONE_DIR …"
+    git clone --branch "$BRANCH" "$REPO_URL" "$CLONE_DIR" || die "git clone fehlgeschlagen (Netzwerk? Repo-Berechtigung?)."
+    REPO_DIR="$(cd "$CLONE_DIR" && pwd)"
+  fi
+fi
+cd "$REPO_DIR" || die "Verzeichnis $REPO_DIR nicht betretbar."
+
+# ---------------------------------------------------------------- Node.js
+say ""
+say "=== Node.js (>= $MIN_NODE_MAJOR) ==="
+MAJ="$(node_major)"
+if (( MAJ >= MIN_NODE_MAJOR )); then
+  say "✓ Node $(node --version) ist neu genug."
+else
+  if (( MAJ == 0 )); then
+    say "Node.js wurde nicht gefunden."
+  else
+    say "Node $(node --version) ist zu alt (gebraucht: >= $MIN_NODE_MAJOR)."
+  fi
+  if [[ "$YES" == 1 ]]; then
+    die "Node >= $MIN_NODE_MAJOR fehlt. Ohne root: nvm — curl -o- $NVM_INSTALL_SH | bash && nvm install $TARGET_NODE. Mit sudo: NodeSource setup_${TARGET_NODE}.x. Danach install.sh erneut aufrufen."
+  fi
+  say "Wie soll Node $TARGET_NODE installiert werden?"
+  say "  [1] nvm         — ohne root, nutzerlokal (\$HOME/.nvm), empfohlen"
+  say "  [2] NodeSource  — systemweit, braucht sudo"
+  say "  [3] Abbruch     — du installierst selbst und rufst install.sh erneut auf"
+  ask "Wahl [1/2/3]:" "1"
+  case "$REPLY" in
+    1)
+      command -v curl >/dev/null 2>&1 || die "curl fehlt — die nvm-Installation braucht curl."
+      export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+      if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+        say "nvm liegt bereits unter $NVM_DIR — wird wiederverwendet."
+      else
+        say "Installiere nvm ($NVM_DIR) …"
+        curl -fsSL "$NVM_INSTALL_SH" | bash || die "nvm-Installation fehlgeschlagen."
+      fi
+      # shellcheck source=/dev/null
+      . "$NVM_DIR/nvm.sh" || die "$NVM_DIR/nvm.sh nicht ladbar."
+      say "Installiere Node $TARGET_NODE via nvm …"
+      nvm install "$TARGET_NODE" || die "nvm install $TARGET_NODE fehlgeschlagen."
+      nvm use "$TARGET_NODE" >/dev/null 2>&1 || true
+      ;;
+    2)
+      command -v curl >/dev/null 2>&1 || die "curl fehlt."
+      command -v sudo >/dev/null 2>&1 || die "sudo fehlt."
+      say "NodeSource-Setup (sudo) …"
+      curl -fsSL "https://deb.nodesource.com/setup_${TARGET_NODE}.x" | sudo -E bash - || die "NodeSource-Setup fehlgeschlagen."
+      sudo apt-get install -y nodejs || die "apt-get install nodejs fehlgeschlagen."
+      ;;
+    *)
+      die "Abbruch vom Nutzer gewählt. Node $TARGET_NODE installieren, dann install.sh erneut aufrufen."
+      ;;
+  esac
+  MAJ="$(node_major)"
+  (( MAJ >= MIN_NODE_MAJOR )) || die "Node ist weiterhin $(node --version 2>/dev/null || echo '?') — evtl. Shell/PATH neu laden, dann erneut aufrufen."
+  say "✓ Node $(node --version) aktiv."
+fi
+command -v npm >/dev/null 2>&1 || die "npm wurde nicht gefunden (gehört zu Node)."
+
+# ---------------------------------------------------------------- npm install
+say ""
+say "=== npm install ==="
+if [[ -d node_modules/@deepseek-ai/dsh && -d node_modules/@augmentares ]]; then
+  say "node_modules vorhanden — npm install läuft zur Konsistenzprüfung erneut (idempotent)."
+fi
+npm install --include=dev || die "npm install fehlgeschlagen (Ausgabe oben)."
+
+# ---------------------------------------------------------------- Build
+say ""
+say "=== Build ==="
+npm run build || die "Build fehlgeschlagen (Ausgabe oben)."
+say "✓ Build ok (dist/ erzeugt)."
+
+# ---------------------------------------------------------------- Profile
+say ""
+say "=== Profile (headless + web) ==="
+DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+if ! mkdir -p "$DSH_HOME_DIR/profiles" 2>/dev/null; then
+  die "DSH_HOME ($DSH_HOME_DIR) ist nicht schreibbar. Rechte prüfen (chown) oder DSH_HOME auf ein beschreibbares Verzeichnis setzen — es muss bei Setup und Start identisch sein."
+fi
+node scripts/setup-profile.mjs || die "setup-profile.mjs fehlgeschlagen (Ausgabe oben)."
+
+# ---------------------------------------------------------------- .env
+say ""
+say "=== Model-Routing (.env) ==="
+ENV_FILE="$REPO_DIR/.env"
+if [[ ! -f "$ENV_FILE" ]]; then
+  cat > "$ENV_FILE" <<'EOF'
+# Augmentares model routing — konsumiert von profiles/*/cordis.patch.yml
+AUGMENTARES_LLM_BASE_URL=
+AUGMENTARES_LLM_API_KEY=
+# AUGMENTARES_LLM_MODEL=default-chat
+EOF
+fi
+env_get() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-; }
+BASE="$(env_get AUGMENTARES_LLM_BASE_URL)"
+KEY="$(env_get AUGMENTARES_LLM_API_KEY)"
+if [[ -n "$BASE" && -n "$KEY" ]]; then
+  say "✓ .env ist gefüllt: $BASE"
+else
+  if [[ "$YES" == 1 ]]; then
+    die ".env ist unvollständig. Trage in $REPO_DIR/.env ein: AUGMENTARES_LLM_BASE_URL (OpenAI-kompatibler /v1-Endpoint, von DIESEr Maschine aus erreichbar) und AUGMENTARES_LLM_API_KEY (bei Gateways ohne Auth genügt ein Platzhalter). Danach install.sh erneut aufrufen."
+  fi
+  say "Der LLM-Endpoint muss von dieser Maschine aus erreichbar sein (OpenAI-kompatibel)."
+  while :; do
+    ask "AUGMENTARES_LLM_BASE_URL (z. B. https://router.example.com/v1 oder http://127.0.0.1:11434/v1):" ""
+    [[ -n "$REPLY" ]] && { BASE="$REPLY"; break; }
+    say "  (darf nicht leer sein)"
+  done
+  while :; do
+    ask "AUGMENTARES_LLM_API_KEY (Platzhalter genügt, wenn das Gateway keine Auth verlangt):" ""
+    [[ -n "$REPLY" ]] && { KEY="$REPLY"; break; }
+    say "  (darf nicht leer sein)"
+  done
+  set_env() { # set_env <key> <wert> — ersetzt vorhandene Zeile oder hängt sie an
+    local k="$1" v="${2//&/\\&}"
+    if grep -q "^$k=" "$ENV_FILE"; then
+      sed -i "s|^$k=.*|$k=$v|" "$ENV_FILE"
+    else
+      printf '%s=%s\n' "$k" "$v" >> "$ENV_FILE"
+    fi
+  }
+  set_env AUGMENTARES_LLM_BASE_URL "$BASE"
+  set_env AUGMENTARES_LLM_API_KEY "$KEY"
+  say "✓ .env geschrieben."
+fi
+
+# ---------------------------------------------------------------- Start
+say ""
+say "=== Fertig ==="
+say "Start (aus $REPO_DIR):"
+say "  GUI:       node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web"
+say "  Headless:  node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares \"dein Task\""
+say "Profile liegen in \${DSH_HOME:-~/.dsh}/profiles/ — DSH_HOME muss bei Setup und"
+say "Start identisch sein (Default ~/.dsh passt immer zusammen)."
+say ""
+if confirm_no "GUI jetzt starten?"; then
+  exec node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web
+fi
+say "Installer beendet."

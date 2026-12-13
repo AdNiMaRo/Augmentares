@@ -233,20 +233,6 @@ if [[ -n "$STALE" || "$REBUILD" == 1 || ! -d packages/dsh-memory/dist ]]; then
 fi
 say "✓ Build ok (dist/ erzeugt)."
 
-# ---------------------------------------------------------------- Profile
-say ""
-say "=== Profile (headless + web) ==="
-if ! mkdir -p "$DSH_HOME_DIR/profiles" 2>/dev/null; then
-  die "DSH_HOME ($DSH_HOME_DIR) ist nicht schreibbar. Rechte prüfen (chown) oder DSH_HOME auf ein beschreibbares Verzeichnis setzen — es muss bei Setup und Start identisch sein."
-fi
-node scripts/setup-profile.mjs || die "setup-profile.mjs fehlgeschlagen (Ausgabe oben)."
-log_install dir "$DSH_HOME_DIR/profiles/augmentares" "dsh-Profil (headless)"
-log_install dir "$DSH_HOME_DIR/profiles/augmentares-web" "dsh-Profil (Web-GUI)"
-if [[ -f "$REPO_DIR/uninstall.sh" ]]; then
-  cp "$REPO_DIR/uninstall.sh" "$DSH_HOME_DIR/uninstall.sh" && chmod +x "$DSH_HOME_DIR/uninstall.sh" \
-    || warn "uninstall.sh konnte nach $DSH_HOME_DIR nicht kopiert werden — im Repo-Root liegt sie ohnehin."
-fi
-
 # ---------------------------------------------------------------- .env
 say ""
 say "=== Model-Routing (.env) ==="
@@ -380,6 +366,20 @@ else
     set_env AUGMENTARES_LLM_MODEL "$MODEL"
   fi
   say "✓ .env geschrieben."
+fi
+
+# ---------------------------------------------------------------- Profile
+say ""
+say "=== Profile (headless + web) ==="
+if ! mkdir -p "$DSH_HOME_DIR/profiles" 2>/dev/null; then
+  die "DSH_HOME ($DSH_HOME_DIR) ist nicht schreibbar. Rechte prüfen (chown) oder DSH_HOME auf ein beschreibbares Verzeichnis setzen — es muss bei Setup und Start identisch sein."
+fi
+node scripts/setup-profile.mjs || die "setup-profile.mjs fehlgeschlagen (Ausgabe oben)."
+log_install dir "$DSH_HOME_DIR/profiles/augmentares" "dsh-Profil (headless)"
+log_install dir "$DSH_HOME_DIR/profiles/augmentares-web" "dsh-Profil (Web-GUI)"
+if [[ -f "$REPO_DIR/uninstall.sh" ]]; then
+  cp "$REPO_DIR/uninstall.sh" "$DSH_HOME_DIR/uninstall.sh" && chmod +x "$DSH_HOME_DIR/uninstall.sh" \
+    || warn "uninstall.sh konnte nach $DSH_HOME_DIR nicht kopiert werden — im Repo-Root liegt sie ohnehin."
 fi
 
 # ---------------------------------------------------------------- Start

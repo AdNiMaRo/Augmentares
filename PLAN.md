@@ -155,7 +155,8 @@ Aus Augmentor + 2×2-Idee + dsh-Bestand, sortiert nach Wert:
 ### Phase 4 — Surfaces & Portabilität
 
 - [ ] **Olares-Surface** (fester Anspruch, Kap. 3): App-Integration wie Lares — Chart, Entrance, Router-Auth, App-Identity
-- [ ] Web-Surface auf dsh-web-Basis (Chat-UI, Sessions, Settings) — ist zugleich das Basis-Standalone-Surface
+- [x] Web-Surface auf dsh-web-Basis (Chat-UI, Sessions, Settings) — ist zugleich das Basis-Standalone-Surface (`--profile augmentares-web`, Token-URL, Patch-Layer mit `augmentares`-LLM-Provider + Memory-Plugin; verifiziert: 303→200-Token-Flow, Plugin ohne Warnung aktiv)
+- [x] **Installer** `install.sh` — interaktiv, root-frei, idempotent (Repo-/Node-/Profile-/`.env`-Erkennung, nvm-oder-NodeSource-Wahl, `--yes`); Standalone-Test grün
 - [ ] Dependency-Lean-Audit für arm64 (Native-Pakete prüfen, Substitute suchen)
 - [ ] Rechtemodell: dedizierter User, Sandbox-Presets als Default, Eskalation explizit — dokumentiert in ADR-0004
 - [ ] Headless-Smoke-Test auf ARM (Gerät oder Qemu-Emulation)

@@ -45,18 +45,19 @@ Voraussetzungen: **Node.js ≥ 22** (verifiziert; dsh deklariert ^24.22.3 || >=2
 
 Eine Datei holen und ausführen — interaktiv, root-frei, idempotent
 (bei erneutem Aufruf setzt der Installer nahtlos fort; er erkennt Repo,
-Node, Build, Profile und gefüllte `.env`):
+Node, Build, Profile und gefüllte `.env`). Inside the repo it's just
+`bash install.sh`; from anywhere else:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/install.sh -o install.sh
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/install.sh | bash
 ```
 
-Der Installer clones (falls nicht im Repo), prüft Node ≥ 22 (bei Bedarf:
+Der Installer cloned (falls nicht im Repo), prüft Node ≥ 22 (bei Bedarf:
 **nvm ohne root** oder NodeSource mit sudo — deine Wahl, Abbruch jederzeit),
-installiert, baut, legt beide Profile an und fragt das Model-Routing interaktiv
-ab. `--yes` läuft komplett ohne Rückfragen (bei Problemen Abbruch mit Hinweis).
-Außerhalb des Repos nutzbar; im Repo-Root genügt `bash install.sh`.
+installiert, baut, legt beide Profile an, verlinkt das Memory-Plugin ins
+Profil (Loader löst sonst am DSH_HOME-Vorfahren auf), und fragt das
+Model-Routing interaktiv ab. `--yes` läuft komplett ohne Rückfragen
+(bei Problemen Abbruch mit Hinweis).
 
 ### Manuell
 

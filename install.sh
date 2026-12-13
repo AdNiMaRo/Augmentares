@@ -14,8 +14,8 @@
 # Ein Abbruch in einem Schritt schadet nichts — der nächste Aufruf setzt
 # nahtlos fort.
 #
-# Node-Installation ohne root: nvm (nutzerlokal). Mit sudo: NodeSource.
-# Die Wahl trifft der Nutzer; Abbruch ist jederzeit möglich.
+# Node-Installation ohne root: nvm (nutzerlokal). Alternativ selbst als root
+# (NodeSource o. ä.) — der Nutzer wählt oder bricht ab.
 #
 # Überschreibbare Variablen:
 #   AUGMENTARES_REPO_URL      (Default: https://github.com/AdNiMaRo/Augmentares.git)
@@ -123,10 +123,11 @@ else
     die "Node >= $MIN_NODE_MAJOR fehlt. Ohne root: nvm — curl -o- $NVM_INSTALL_SH | bash && nvm install $TARGET_NODE. Mit sudo: NodeSource setup_${TARGET_NODE}.x. Danach install.sh erneut aufrufen."
   fi
   say "Wie soll Node $TARGET_NODE installiert werden?"
-  say "  [1] nvm         — ohne root, nutzerlokal (\$HOME/.nvm), empfohlen"
-  say "  [2] NodeSource  — systemweit, braucht sudo"
-  say "  [3] Abbruch     — du installierst selbst und rufst install.sh erneut auf"
-  ask "Wahl [1/2/3]:" "1"
+  say "  [1] Automatisch — nutzerlokal via nvm (\$HOME/.nvm), ohne root (empfohlen)"
+  say "  [2] Abbruch — Installation selbst als root, z. B.:"
+  say "        curl -fsSL https://deb.nodesource.com/setup_${TARGET_NODE}.x | sudo -E bash -"
+  say "        sudo apt-get install -y nodejs"
+  ask "Wahl [1/2]:" "1"
   case "$REPLY" in
     1)
       command -v curl >/dev/null 2>&1 || die "curl fehlt — die nvm-Installation braucht curl."
@@ -143,15 +144,8 @@ else
       nvm install "$TARGET_NODE" || die "nvm install $TARGET_NODE fehlgeschlagen."
       nvm use "$TARGET_NODE" >/dev/null 2>&1 || true
       ;;
-    2)
-      command -v curl >/dev/null 2>&1 || die "curl fehlt."
-      command -v sudo >/dev/null 2>&1 || die "sudo fehlt."
-      say "NodeSource-Setup (sudo) …"
-      curl -fsSL "https://deb.nodesource.com/setup_${TARGET_NODE}.x" | sudo -E bash - || die "NodeSource-Setup fehlgeschlagen."
-      sudo apt-get install -y nodejs || die "apt-get install nodejs fehlgeschlagen."
-      ;;
     *)
-      die "Abbruch vom Nutzer gewählt. Node $TARGET_NODE installieren, dann install.sh erneut aufrufen."
+      die "Abbruch. Node $TARGET_NODE als root installieren (NodeSource s. o. oder Distro-Paket), dann install.sh erneut aufrufen."
       ;;
   esac
   MAJ="$(node_major)"

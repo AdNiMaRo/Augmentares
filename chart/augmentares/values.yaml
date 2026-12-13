@@ -9,6 +9,8 @@ augmentares:
     # "" → Auto-Resolve vom Gateway (erstes Chat-Modell aus /v1/models).
     # Explizite ID setzt das Modell fest, z. B.
     # "Olares/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF:AD-IQ4_XS".
+    # Vorrang hat .Values.olaresEnv.AUGMENTARES_LLM_MODEL (App-Env aus dem
+    # Manifest, nach Install editierbar) — dieser Wert ist nur der Fallback.
     model: ""
     # Der Router authentisiert per Caller-Headern; der Bearer-Wert ist ein
     # Platzhalter (pi-ai-Schema verlangt ein apiKeyEnv). Echter Key optional.

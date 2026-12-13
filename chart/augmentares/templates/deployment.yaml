@@ -65,7 +65,10 @@ spec:
             - name: AUGMENTARES_LLM_API_KEY
               value: {{ .Values.augmentares.llm.apiKey | quote }}
             - name: AUGMENTARES_LLM_MODEL
-              value: {{ .Values.augmentares.llm.model | quote }}
+              # App-Env aus dem Manifest (olaresEnv) hat Vorrang — der Nutzer
+              # kann es nach der Installation editieren (applyOnChange).
+              # values.yaml bleibt der Chart-Fallback ("" = Auto-Resolve).
+              value: {{ .Values.olaresEnv.AUGMENTARES_LLM_MODEL | default .Values.augmentares.llm.model | quote }}
             - name: AUGMENTARES_OLARES_APP_ID
               value: "augmentares"
             - name: AUGMENTARES_BFL_USER

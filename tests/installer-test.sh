@@ -20,6 +20,8 @@
 #       (Skip-Logik, Log-Einträge, uninstall.sh-Kopie)
 #   T11 Node-Sektion: vorhandenes nvm mit passender Version wird übernommen
 #       (Probe vor der Installations-Frage); kein/falsches nvm → Menu wie bisher
+#   T12 finalize: Startskripte, Repo-Kopie → update.sh, curl-Download-Selbstlösch
+#       (Repo-Modus, Download-Modus, curl|bash, UPDATE-Modus)
 # ============================================================================
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -199,6 +201,14 @@ else
   ok "beide Profile angelegt"   test -d "$D/dsh-home/profiles/augmentares-web"
   ok "Log: 2 Profile"           bash -c 'test "$(grep -c "profiles/augmentares" "$0")" -eq 2' "$D/dsh-home/augmentares-install.log"
   ok "uninstall.sh kopiert"     test -x "$D/dsh-home/uninstall.sh"
+  ok "Startskripte angelegt"    test -x "$D/dsh-home/bin/augmentares-web" -a -x "$D/dsh-home/bin/augmentares"
+  ok "Web-Skript referenziert Profil" grep -q -- "--profile augmentares-web" "$D/dsh-home/bin/augmentares-web"
+  ok "Repo: install.sh → update.sh umbenannt" bash -c 'test -e "$1/update.sh" -a ! -e "$1/install.sh"' _ "$REPO"
+  ok "Log: bin-Eintrag"         grep -q "Startskripte" "$D/dsh-home/augmentares-install.log"
+  # Repo-Wiederherstellung (T10 hat die Repo-Kopie umbenannt —Suite läuft weiter)
+  if [[ -f "$REPO/update.sh" && ! -f "$REPO/install.sh" ]]; then
+    mv "$REPO/update.sh" "$REPO/install.sh"
+  fi
 fi
 
 # ------------------------------------------------- T11 Node-Sektion (nvm)
@@ -249,6 +259,53 @@ D="$(mk_nodeh node-old 18)"
 printf '2\n' | (cd "$D" && bash harness.sh) > "$TMP/t11c.out" 2>&1
 ok "nvm mit 18: Frage kommt"    grep -q "Wie soll Node" "$TMP/t11c.out"
 ok "nvm mit 18: 'zu alt'-Meldung" grep -q "zu alt" "$TMP/t11c.out"
+
+# ------------------------------------------------------------- T12 finalize
+t "T12 finalize: Startskripte, Umbenennung, Selbstlösch-Logik"
+mk_fin() { # mk_fin <case-dir> <update 0|1> — Harness für finalize()
+  local d="$TMP/$1"; mkdir -p "$d/repo" "$d/dl"
+  printf '#!/usr/bin/env bash\n' > "$d/repo/install.sh"
+  printf '#!/usr/bin/env bash\n' > "$d/repo/uninstall.sh"
+  printf '#!/usr/bin/env bash\n' > "$d/dl/install.sh"
+  {
+    echo 'say(){ printf "%s\n" "$*"; }; warn(){ printf "! %s\n" "$*"; }; die(){ warn "$*"; exit 1; }'
+    echo "AUGMENTARES_VERSION=\"test\"; YES=0; UPDATE=$2"
+    echo "DSH_HOME_DIR=\"$d/home\"; INSTALL_LOG=\"\$DSH_HOME_DIR/augmentares-install.log\""
+    echo "REPO_DIR=\"$d/repo\""
+    extract_funcs "$INSTALL" log_install finalize
+    echo 'finalize "${SELF:-harness.sh}"'
+  } > "$d/harness.sh"
+  echo "$d"
+}
+# 12a Repo-Modus: $0 zeigt aufs Repo-Skript → umbenennen, NICHTS löschen
+D="$(mk_fin fin-repo 0)"
+printf '' | (cd "$D/dl" && SELF="$D/repo/install.sh" bash "$D/harness.sh") > "$TMP/t12a.out" 2>&1
+ok "12a umbenannt"        test -e "$D/repo/update.sh" -a ! -e "$D/repo/install.sh"
+ok "12a Startskripte"     test -x "$D/home/bin/augmentares-web" -a -x "$D/home/bin/augmentares"
+ok "12a kein Selbstlösch" bash -c '! grep -q "Aufgeräumt" "$1"' _ "$TMP/t12a.out"
+ok "12a Download intakt"  test -f "$D/dl/install.sh"
+# 12b Download-Modus: ./install.sh außerhalb des Repos → weg nach Lauf
+D="$(mk_fin fin-dl 0)"
+printf '' | (cd "$D/dl" && SELF="./install.sh" bash "$D/harness.sh") > "$TMP/t12b.out" 2>&1
+ok "12b Download gelöscht" bash -c '! test -e "$1/dl/install.sh"' _ "$D"
+ok "12b meldet Aufräumen"  grep -q "Aufgeräumt" "$TMP/t12b.out"
+ok "12b Repo umbenannt"    test -e "$D/repo/update.sh"
+# 12c curl|bash: $0="bash" ohne Pfad und ohne ./bash-Datei → nichts löschen
+D="$(mk_fin fin-pipe 0)"
+printf '' | (cd "$D/dl" && SELF="bash" bash "$D/harness.sh") > "$TMP/t12c.out" 2>&1
+ok "12c nichts gelöscht"  test -f "$D/dl/install.sh"
+ok "12c kein Lösch-Meldung" bash -c '! grep -q "Aufgeräumt" "$1"' _ "$TMP/t12c.out"
+# 12d UPDATE-Modus: kein Umbenennen, kein Löschen — nur Startskripte
+D="$(mk_fin fin-update 1)"
+printf '' | (cd "$D/dl" && SELF="$D/repo/update.sh" bash "$D/harness.sh") > "$TMP/t12d.out" 2>&1
+ok "12d kein Umbenennen"  test -e "$D/repo/install.sh" -a ! -e "$D/repo/update.sh"
+ok "12d kein Löschen"     test -f "$D/dl/install.sh"
+ok "12d Startskripte"     test -x "$D/home/bin/augmentares"
+
+# Sicherheitsnetz: Repo-Install-Skript muss für nächste Tests/Suite-Läufe da sein
+if [[ ! -f "$REPO/install.sh" && -f "$REPO/update.sh" ]]; then
+  mv "$REPO/update.sh" "$REPO/install.sh"
+fi
 
 # ---------------------------------------------------------------- Ergebnis
 printf '\n\033[1m%s von %s Tests bestanden.\033[0m\n' "$PASS" "$((PASS + FAIL))"

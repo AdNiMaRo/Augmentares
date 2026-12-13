@@ -53,15 +53,38 @@ curl -fsSL https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/install.s
 ```
 
 Der Installer cloned (falls nicht im Repo), prüft Node ≥ 22 (bei Bedarf:
-**nvm ohne root** oder NodeSource mit sudo — deine Wahl, Abbruch jederzeit),
-installiert, baut, legt beide Profile an, verlinkt das Memory-Plugin ins
-Profil (Loader löst sonst am DSH_HOME-Vorfahren auf), und fragt das
-Model-Routing über ein Menü ab (Endpunkt selbst / lokale Engines /
-Cloud-Anbieter — mit Validierung und Übernahme-Bestätigung). `--yes`
-läuft komplett ohne Rückfragen (bei Problemen Abbruch mit Hinweis).
-`npm install` und `npm run build` werden übersprungen, wenn `node_modules`
-aktueller als `package-lock.json` ist und keine Quelle neuer als der letzte
-Build; `--rebuild` erzwingt beide.
+vorhandenes **nvm** wird probe-weise übernommen, sonst **nvm ohne root** oder
+NodeSource mit sudo — deine Wahl, Abbruch jederzeit), installiert, baut, legt
+beide Profile an, verlinkt das Memory-Plugin ins Profil (Loader löst sonst am
+DSH_HOME-Vorfahren auf), und fragt das Model-Routing über ein Menü ab (Endpunkt
+selbst / lokale Engines / Cloud-Anbieter — mit Validierung und
+Übernahme-Bestätigung). `--yes` läuft komplett ohne Rückfragen (bei Problemen
+Abbruch mit Hinweis). `npm install` und `npm run build` werden übersprungen,
+wenn `node_modules` aktueller als `package-lock.json` ist und keine Quelle
+neuer als der letzte Build; `--rebuild` erzwingt beide.
+
+Am Ende legt der Installer zwei **Startskripte** unter `$DSH_HOME/bin/` an und
+benennt die `install.sh` im Repo zu **`update.sh`** um:
+
+```sh
+~/.dsh/bin/augmentares-web            # Web-GUI (Profil augmentares-web)
+~/.dsh/bin/augmentares "dein Task"    # Headless (Profil augmentares)
+```
+
+Ein per curl geholtes `install.sh` außerhalb des Repos löscht sich am Ende
+selbst (das `bash install.sh` aus dem Repo-Root überlebt nicht — es ist ja
+gerade die umbenannte `update.sh`).
+
+#### Update
+
+`update.sh` ist dieselbe Datei wie `install.sh` und erkennt sich am Namen:
+
+```sh
+cd <Repo-Root> && bash update.sh      # git pull --ff-only + Installation/Build
+```
+
+Mit derselben Skip-Logik, demselben `.env`-Menü und denselben Flags
+(`--yes`, `--rebuild`).
 
 #### Deinstallation
 
@@ -129,8 +152,9 @@ Hermetische Selbsttests für `install.sh` / `uninstall.sh` (kein Netz, alles in
 `mktemp`): Banner, Installations-Log inkl. Dedup, Deinstallation (voll,
 selektiv, `--yes`, fehlender Pfad), Menü-Reihenfolge, Flags, `.env`-Menü
 (Section-Harness), Node-Sektion mit Fake-nvm (vorhandene Version wird
-übernommen statt neu installiert) und ein kompletter `install.sh`-Lauf in
-frischem `DSH_HOME`.
+übernommen statt neu installiert), `finalize` (Startskripte, Umbenennung zu
+`update.sh`, Selbstlöschung des curl-Downloads — je Modus) und ein kompletter
+`install.sh`-Lauf in frischem `DSH_HOME`.
 Bei jeder Änderung an Installer, Deinstallation oder `.env`-Flow läuft sie
 vor dem Commit — sie hat schon Henne-Ei-Fehler auf fremden Maschinen
 (geladener Installer vs. leere `.env`) erwischt, die der Pod-Test nicht sah.

@@ -13,13 +13,23 @@
 # Aufruf aus dem Repo-Root ODER standalone (z. B. per curl geholt): im
 # zweiten Fall wird ./Augmentares geklont und dort installiert.
 #
+# Nach erfolgreichem Lauf (Finisher):
+#   - Startskripte $DSH_HOME/bin/augmentares-web und $DSH_HOME/bin/augmentares
+#     werden angelegt (starten das passende dsh-Profil aus dem Repo).
+#   - die install.sh IM REPO wird zu update.sh umbenannt. update.sh ist dieselbe
+#     Datei und erkennt sich am Namen: UPDATE-Modus = git pull --ff-only +
+#     Installation/Build mit derselben Logik. Aufruf: cd <Repo> && bash update.sh
+#   - ein per curl geholtes install.sh außerhalb des Repos löscht sich am Ende
+#     selbst (bash install.sh aus dem Repo wird nicht gelöscht — das ist ja
+#     die umbenannte update.sh).
+#
 # Idempotent: beliebig oft erneut aufrufbar. Erkannte Zustände (Repo vorhanden,
 # Node ok, .env gefüllt, Build vorhanden) werden übersprungen bzw. ersetzt.
 # Ein Abbruch in einem Schritt schadet nichts — der nächste Aufruf setzt
 # nahtlos fort.
 #
-# Node-Installation ohne root: nvm (nutzerlokal). Alternativ selbst als root
-# (NodeSource o. ä.) — der Nutzer wählt oder bricht ab.
+# Node-Installation ohne root: nvm (nutzerlokal). Vorhandenes nvm mit passender
+# Version wird probe-weise übernommen, ohne Nachfragen.
 #
 # Deinstallation: install.sh schreibt jedes von ihm angelegte Artefakt in ein
 # Log ($DSH_HOME/augmentares-install.log) und legt aus dem Repo eine Kopie von
@@ -43,6 +53,10 @@ NVM_INSTALL_SH="https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
 INSTALL_LOG="$DSH_HOME_DIR/augmentares-install.log"
 
+# update.sh = umbenannte install.sh → UPDATE-Modus (git pull + Install/Build)
+UPDATE=0
+[[ "${0##*/}" == "update.sh" ]] && UPDATE=1
+
 YES=0
 REBUILD=0
 for arg in "$@"; do
@@ -50,7 +64,7 @@ for arg in "$@"; do
     -y|--yes) YES=1 ;;
     -r|--rebuild) REBUILD=1 ;;
     -h|--help)
-      sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//'
+      awk 'NR >= 3 && !/^set -uo/ { sub(/^# ?/, ""); print } NR >= 3 && /^set -uo/ { exit }' "$0"
       exit 0
       ;;
     *)
@@ -62,7 +76,7 @@ done
 
 say()  { printf '%s\n' "$*"; }
 warn() { printf '\033[33m!\033[0m %s\n' "$*"; }
-die()  { say ""; warn "$*"; say ""; say "Abbruch. (install.sh erneut aufrufen — der nächste Lauf setzt nahtlos fort.)"; exit 1; }
+die()  { say ""; warn "$*"; say ""; say "Abbruch. (Installer erneut aufrufen — der nächste Lauf setzt nahtlos fort.)"; exit 1; }
 
 is_repo() { [[ -f "$1/package.json" && -d "$1/packages/dsh-memory" && -f "$1/scripts/setup-profile.mjs" ]]; }
 
@@ -98,6 +112,53 @@ log_install() { # log_install <typ> <pfad> <beschreibung> — idempotent (gleich
   printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$INSTALL_LOG" || return 0
 }
 
+finalize() { # finalize <pfad-zum-gerade-ausgeführten-Skript> — letzter Schritt
+  # 1) Startskripte in $DSH_HOME/bin
+  # 2) Repo-Kopie install.sh → update.sh (nur im Install-Modus)
+  # 3) curl-geholtes Skript außerhalb des Repos selbst löschen (nur Install-Modus)
+  local self="$1" cand="" self_abs="" bindir="$DSH_HOME_DIR/bin"
+
+  if mkdir -p "$bindir" 2>/dev/null; then
+    cat > "$bindir/augmentares-web" <<EOF
+#!/usr/bin/env bash
+# Augmentares — Web-GUI (dsh-Profil augmentares-web)
+export DSH_HOME="\${DSH_HOME:-$HOME/.dsh}"
+cd "$REPO_DIR" || exit 1
+exec node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web "\$@"
+EOF
+    cat > "$bindir/augmentares" <<EOF
+#!/usr/bin/env bash
+# Augmentares — Headless (dsh-Profil augmentares):  augmentares "dein Task"
+export DSH_HOME="\${DSH_HOME:-$HOME/.dsh}"
+cd "$REPO_DIR" || exit 1
+exec node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares "\$@"
+EOF
+    chmod +x "$bindir/augmentares-web" "$bindir/augmentares"
+    log_install dir "$bindir" "Startskripte (augmentares-web, augmentares)"
+    say "✓ Startskripte: $bindir/augmentares-web, $bindir/augmentares"
+  else
+    warn "Startskripte: $bindir nicht anlegbar — manuell: node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web (aus $REPO_DIR)."
+  fi
+
+  if (( UPDATE == 0 )) && [[ -f "$REPO_DIR/install.sh" ]]; then
+    mv "$REPO_DIR/install.sh" "$REPO_DIR/update.sh" \
+      && say "✓ Repo: install.sh → update.sh umbenannt (Update später: cd $REPO_DIR && bash update.sh)."
+  fi
+
+  # $0 mit Pfad → explizit aufgerufen; ohne Pfad nur ./<name> wenn vorhanden
+  # (schützt 'curl | bash' mit \$0="bash" davor).
+  case "$self" in
+    */*) cand="$self" ;;
+    *)   [[ -f "./$self" ]] && cand="./$self" ;;
+  esac
+  if [[ -n "$cand" ]]; then
+    self_abs="$(cd "$(dirname "$cand")" 2>/dev/null && pwd)/$(basename "$cand")"
+    if [[ "$self_abs" != "$REPO_DIR/install.sh" && "$self_abs" != "$REPO_DIR/update.sh" && -f "$self_abs" ]]; then
+      rm -f "$self_abs" && say "✓ Aufgeräumt: $self_abs entfernt (war nur ein Download)."
+    fi
+  fi
+}
+
 banner() {
   cat <<'EOF'
     _   _   _  ____ __  __ _____ _   _ _____  _    ____  _____ ____
@@ -116,7 +177,11 @@ banner
 
 # ---------------------------------------------------------------- Repository
 say "=== Repo ==="
-if is_repo "$PWD"; then
+if (( UPDATE == 1 )); then
+  is_repo "$PWD" || die "update.sh muss aus dem Repo-Root gestartet werden (dort liegen package.json, packages/dsh-memory und scripts/setup-profile.mjs)."
+  REPO_DIR="$PWD"
+  say "Repo-Modus (Update): $REPO_DIR"
+elif is_repo "$PWD"; then
   REPO_DIR="$PWD"
   say "Repo-Modus: $(cd "$REPO_DIR" && pwd)"
 else
@@ -147,6 +212,17 @@ else
   fi
 fi
 cd "$REPO_DIR" || die "Verzeichnis $REPO_DIR nicht betretbar."
+
+if (( UPDATE == 1 )); then
+  say ""
+  say "=== Update ==="
+  if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$REPO_DIR" pull --ff-only || warn "git pull fehlgeschlagen — vorhandenen Stand wird installiert."
+    say "Stand: $(git -C "$REPO_DIR" log -1 --format='%h %s (%cr)' 2>/dev/null || echo '?')"
+  else
+    warn "$REPO_DIR ist kein git-Repo — pull übersprungen."
+  fi
+fi
 
 # ---------------------------------------------------------------- Node.js
 say ""
@@ -398,12 +474,18 @@ if [[ -f "$REPO_DIR/uninstall.sh" ]]; then
     || warn "uninstall.sh konnte nach $DSH_HOME_DIR nicht kopiert werden — im Repo-Root liegt sie ohnehin."
 fi
 
+finalize "$0"
+
 # ---------------------------------------------------------------- Start
 say ""
 say "=== Fertig ==="
-say "Start (aus $REPO_DIR):"
-say "  GUI:       node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web"
-say "  Headless:  node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares \"dein Task\""
+say "Start (Startskripte in $DSH_HOME_DIR/bin):"
+say "  GUI:       $DSH_HOME_DIR/bin/augmentares-web"
+say "  Headless:  $DSH_HOME_DIR/bin/augmentares \"dein Task\""
+say "  Direkt:    node node_modules/@deepseek-ai/dsh/lib/bin.js --profile augmentares-web (aus $REPO_DIR)"
+if (( UPDATE == 0 )); then
+  say "Update:      cd $REPO_DIR && bash update.sh   (git pull + Installation/Build, gleiche Logik)"
+fi
 say "Profile liegen in \${DSH_HOME:-~/.dsh}/profiles/ — DSH_HOME muss bei Setup und"
 say "Start identisch sein (Default ~/.dsh passt immer zusammen)."
 say "Deinstallation: bash $DSH_HOME_DIR/uninstall.sh — fragt pro Eintrag nach."

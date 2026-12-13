@@ -128,7 +128,9 @@ npm run test:installer   # bzw. bash tests/installer-test.sh
 Hermetische Selbsttests für `install.sh` / `uninstall.sh` (kein Netz, alles in
 `mktemp`): Banner, Installations-Log inkl. Dedup, Deinstallation (voll,
 selektiv, `--yes`, fehlender Pfad), Menü-Reihenfolge, Flags, `.env`-Menü
-(Section-Harness) und ein kompletter `install.sh`-Lauf in frischem `DSH_HOME`.
+(Section-Harness), Node-Sektion mit Fake-nvm (vorhandene Version wird
+übernommen statt neu installiert) und ein kompletter `install.sh`-Lauf in
+frischem `DSH_HOME`.
 Bei jeder Änderung an Installer, Deinstallation oder `.env`-Flow läuft sie
 vor dem Commit — sie hat schon Henne-Ei-Fehler auf fremden Maschinen
 (geladener Installer vs. leere `.env`) erwischt, die der Pod-Test nicht sah.

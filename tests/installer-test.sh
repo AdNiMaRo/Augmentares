@@ -18,6 +18,8 @@
 #       EOF-Guard, Zurück-zum-Menü nach n
 #   T10 Integration: kompletter install.sh-Lauf in frischem DSH_HOME
 #       (Skip-Logik, Log-Einträge, uninstall.sh-Kopie)
+#   T11 Node-Sektion: vorhandenes nvm mit passender Version wird übernommen
+#       (Probe vor der Installations-Frage); kein/falsches nvm → Menu wie bisher
 # ============================================================================
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -198,6 +200,55 @@ else
   ok "Log: 2 Profile"           bash -c 'test "$(grep -c "profiles/augmentares" "$0")" -eq 2' "$D/dsh-home/augmentares-install.log"
   ok "uninstall.sh kopiert"     test -x "$D/dsh-home/uninstall.sh"
 fi
+
+# ------------------------------------------------- T11 Node-Sektion (nvm)
+t "T11 Node-Sektion: vorhandenes nvm wird probing-weise übernommen"
+mk_nodeh() { # mk_nodeh <case-dir> <fake-node-major|none> — Harness der Node-Sektion
+  local d="$TMP/$1"; mkdir -p "$d/empty" "$d/nvm/bin"
+  if [[ "$2" != none ]]; then
+    {
+      echo '#!/bin/bash'   # absoliutes Shebang: PATH ist im Harness bewusst fast leer
+      echo 'case "$1" in'
+      echo "  -p) echo \"$2\" ;;"
+      echo "  --version) echo \"v$2.0.0\" ;;"
+      echo 'esac'
+    } > "$d/nvm/bin/node"
+    echo '#!/bin/bash' > "$d/nvm/bin/npm"
+    chmod +x "$d/nvm/bin/node" "$d/nvm/bin/npm"
+    cat > "$d/nvm/nvm.sh" <<'EOS'
+nvm() {
+  case "$1" in
+    # kein dirname/cd-Subshell: PATH ist im Harness bewusst fast leer
+    use) export PATH="${BASH_SOURCE[0]%/*}/bin:$PATH" ;;
+    *) return 1 ;;
+  esac
+}
+EOS
+  fi
+  {
+    echo 'say(){ printf "%s\n" "$*"; }; warn(){ printf "! %s\n" "$*"; }; die(){ warn "$*"; exit 1; }'
+    echo 'YES=0; MIN_NODE_MAJOR=22; TARGET_NODE=22; NVM_INSTALL_SH="https://example.invalid/nvm.sh"'
+    extract_funcs "$INSTALL" ask confirm_no node_major
+    echo "export NVM_DIR=\"$d/nvm\"; export PATH=\"$d/empty\""
+    awk '/^# -+ Node\.js$/{f=1} /^# -+ npm install$/{f=0} f' "$INSTALL"
+  } > "$d/harness.sh"
+  echo "$d"
+}
+# T11a: node nicht auf PATH, aber nvm hat 22 → übernehmen, KEINE Frage
+D="$(mk_nodeh node-reuse 22)"
+printf '' | (cd "$D" && bash harness.sh) > "$TMP/t11a.out" 2>&1
+ok "übernimmt vorhandenes nvm"  grep -q "liegt bereits in nvm" "$TMP/t11a.out"
+ok "keine Installations-Frage"  bash -c '! grep -q "Wie soll Node" "$0"' "$TMP/t11a.out"
+# T11b: kein nvm → Menu wie bisher (Antwort 2 = Abbruch → Exit 1)
+D="$(mk_nodeh node-none none)"
+printf '2\n' | (cd "$D" && bash harness.sh) > "$TMP/t11b.out" 2>&1
+ok "ohne nvm: Frage kommt"      grep -q "Wie soll Node" "$TMP/t11b.out"
+ok "ohne nvm: Abbruch → Exit 1" bash -c 'test "$(cd "$1" && printf "2\n" | bash harness.sh >/dev/null 2>&1; echo $?)" = 1' _ "$D"
+# T11c: nvm vorhanden, aber falsche Version → Menu kommt trotzdem
+D="$(mk_nodeh node-old 18)"
+printf '2\n' | (cd "$D" && bash harness.sh) > "$TMP/t11c.out" 2>&1
+ok "nvm mit 18: Frage kommt"    grep -q "Wie soll Node" "$TMP/t11c.out"
+ok "nvm mit 18: 'zu alt'-Meldung" grep -q "zu alt" "$TMP/t11c.out"
 
 # ---------------------------------------------------------------- Ergebnis
 printf '\n\033[1m%s von %s Tests bestanden.\033[0m\n' "$PASS" "$((PASS + FAIL))"

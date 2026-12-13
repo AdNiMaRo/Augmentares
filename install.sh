@@ -155,6 +155,21 @@ MAJ="$(node_major)"
 if (( MAJ >= MIN_NODE_MAJOR )); then
   say "✓ Node $(node --version) ist neu genug."
 else
+  # Vorhandenes nvm abfragen, BEVOR nach der Installation gefragt wird:
+  # nvm ist oft schon da, aber die Shell hat ~/.bashrc bzw. ~/.zshrc nicht
+  # geladen — dann steht node nicht auf PATH, obwohl die Version existiert.
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  NVM_REUSED=0
+  if [[ -s "$NVM_DIR/nvm.sh" ]] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1; then
+    if nvm use "$TARGET_NODE" >/dev/null 2>&1; then
+      MAJ="$(node_major)"
+      if (( MAJ >= MIN_NODE_MAJOR )); then
+        say "✓ Node $(node --version) liegt bereits in nvm ($NVM_DIR) — wird übernommen, keine Installation nötig."
+        NVM_REUSED=1
+      fi
+    fi
+  fi
+  if (( NVM_REUSED == 0 )); then
   if (( MAJ == 0 )); then
     say "Node.js wurde nicht gefunden."
   else
@@ -194,6 +209,7 @@ else
   MAJ="$(node_major)"
   (( MAJ >= MIN_NODE_MAJOR )) || die "Node ist weiterhin $(node --version 2>/dev/null || echo '?') — evtl. Shell/PATH neu laden, dann erneut aufrufen."
   say "✓ Node $(node --version) aktiv."
+  fi
 fi
 command -v npm >/dev/null 2>&1 || die "npm wurde nicht gefunden (gehört zu Node)."
 

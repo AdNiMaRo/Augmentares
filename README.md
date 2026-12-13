@@ -39,7 +39,7 @@ see [`PLAN.md`](PLAN.md) for the full roadmap, decision log, and phase checklist
 
 ## Quickstart (neue Maschine, komplett)
 
-Voraussetzungen: **Node.js ≥ 22**, git. Alles andere kommt aus dem Repo.
+Voraussetzungen: **Node.js ≥ 22** (verifiziert; dsh deklariert ^24.22.3 || >=26.13.1), git. Alles andere kommt aus dem Repo.
 
 ```sh
 git clone https://github.com/AdNiMaRo/Augmentares.git
@@ -79,7 +79,9 @@ npm run typecheck
 npm run build
 ```
 
-- Node ≥ 22, TypeScript, npm workspaces (`packages/core`).
+- Node ≥ 22 — verifiziert auf 22.23.x; dsh selbst deklariert `^24.22.3 || >=26.13.1`
+  (npm warnt bei Abweichung, erzwingt nicht). Node 24 LTS passt zur dsh-Deklaration.
+- TypeScript, npm workspaces (`packages/core`).
 - dsh is pinned exactly (`0.3.0-alpha.1`) — upgrades only on a fully green test run (see `scripts/apply-vendor-patches.mjs` for the patch contract).
 - Working docs (plan, ADRs, idea backlog) are in German: `PLAN.md`, `docs/`.
 

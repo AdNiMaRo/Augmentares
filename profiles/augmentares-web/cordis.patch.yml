@@ -26,7 +26,12 @@
       augmentares:
         displayName: Augmentares Gateway
         api: openai-completions
-        baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
+        # Placeholders werden von setup-profile.mjs zur Laufzeit aus der
+        # Umgebung (.env bzw. Container-Env) ersetzt — bewusst KEIN !!js:
+        # die !!js-Auswertung lieferte im Web-Config-Store Objekte statt
+        # Strings (GUI-Fehler: "baseURL expected string but got [object
+        # Object]", gleiches Muster wie apiKeyEnv).
+        baseURL: "__AUGMENTARES_LLM_BASE_URL__"
         # Plain String-Literal: die !!js-Variante lieferte im Web-Config-Store
         # ein Objekt statt String → GUI-Fehler "apiKeyEnv expected string but
         # got [object Object]" beim Abrufen der Modelle. Der Env-Var-Name ist
@@ -35,18 +40,15 @@
         # Router-Identität: der Edge-Gateway authentisiert Apps per Caller-Headern
         # statt per Key (Lares-Muster, packages/core/router/gateway.js). Der
         # Bearer-Wert bleibt Platzhalter — pi-ai-Schema verlangt ein apiKeyEnv.
-        # Leerer Fallback auf '' hält das z.dict(z.string())-Schema gültig.
         headers:
-          x-caller-appid: !!js process.env.AUGMENTARES_OLARES_APP_ID || 'augmentares'
-          x-bfl-user: !!js process.env.AUGMENTARES_BFL_USER || ''
+          x-caller-appid: "__AUGMENTARES_OLARES_APP_ID__"
+          x-bfl-user: "__AUGMENTARES_BFL_USER__"
         # Hand-deklarierte Gateways haben keinen installierten Katalog — die
         # Modell-Liste ist Pflicht. Der Entry-Point löst das Modell vor dem
         # Start auf (Gateway /v1/models, erstes Chat-Modell) und exportiert es.
         # Override per AUGMENTARES_LLM_MODEL (Chart-Env oder .env).
-        # Hinweis: !!js ist im Include-Dialekt nur ein SKALAR-Tag (identify:
-        # isJsExpr) — nicht am Sequence-Node taggen, sondern am id-Skalar.
         models:
-          - id: !!js process.env.AUGMENTARES_LLM_MODEL || 'default-chat'
+          - id: "__AUGMENTARES_LLM_MODEL__"
         # pi-ai-Default wäre 128000 — viele Gateways/Backends haben niedrigere
         # Limits (Router default-chat: 40960). Konservativer Wert, pro Gateway
         # bei Bedarf erhöhen.
@@ -56,7 +58,7 @@
   name: '@deepseek-ai/dsh-agent-default-model'
   config:
     provider: augmentares
-    model: !!js process.env.AUGMENTARES_LLM_MODEL ?? 'default-chat'
+    model: "__AUGMENTARES_LLM_MODEL__"
 
 # Augmentares Memory-Verdrahtung: search_memory-Tool + memory-as-skills-Provider.
 # Lokales Workspace-Paket (@augmentares/dsh-memory → packages/dsh-memory), aufgelöst

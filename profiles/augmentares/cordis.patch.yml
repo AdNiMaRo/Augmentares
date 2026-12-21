@@ -23,15 +23,21 @@
       augmentares:
         displayName: Augmentares Gateway
         api: openai-completions
-        baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
+        # Placeholders — setup-profile.mjs ersetzt sie zur Laufzeit aus der
+        # Umgebung (.env bzw. Container-Env). Kein !!js: die !!js-Auswertung
+        # lieferte im Web-Config-Store Objekte statt Strings.
+        baseURL: "__AUGMENTARES_LLM_BASE_URL__"
         # Plain String-Literal (siehe augmentares-web): die !!js-Variante
         # lieferte im Config-Store ein Objekt statt String.
         apiKeyEnv: AUGMENTARES_LLM_API_KEY
+        headers:
+          x-caller-appid: "__AUGMENTARES_OLARES_APP_ID__"
+          x-bfl-user: "__AUGMENTARES_BFL_USER__"
         # Hand-deklarierte Gateways haben keinen installierten Katalog — die
         # Modell-Liste ist Pflicht. IDs müssen zu AUGMENTARES_LLM_MODEL passen
         # oder hier ergänzt werden (pro User/Gateway konfigurierbar).
         models:
-          - id: default-chat
+          - id: "__AUGMENTARES_LLM_MODEL__"
         # pi-ai-Default wäre 128000 — viele Gateways/Backends haben niedrigere
         # Limits (Router default-chat: 40960). Konservativer Wert, pro Gateway
         # bei Bedarf erhöhen.
@@ -41,7 +47,7 @@
   name: '@deepseek-ai/dsh-agent-default-model'
   config:
     provider: augmentares
-    model: !!js process.env.AUGMENTARES_LLM_MODEL ?? 'default-chat'
+    model: "__AUGMENTARES_LLM_MODEL__"
 
 # Augmentares Memory-Verdrahtung: search_memory-Tool + memory-as-skills-Provider.
 # Lokales Workspace-Paket (@augmentares/dsh-memory → packages/dsh-memory), aufgelöst

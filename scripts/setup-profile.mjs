@@ -12,7 +12,7 @@
 // angelegt; ein leerer AUGMENTARES_LLM_BASE_URL bricht laut ab (Fail-Loud,
 // wie bei allen Vendor-Patches).
 
-import { existsSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +42,17 @@ try {
 }
 
 const templateKeys = Object.keys(PROFILE_TEMPLATES ?? {});
+
+// Env-Auflösung: Prozess-Umgebung (Container-Chart) vor .env (lokal).
+const envPath = join(REPO, '.env');
+function readEnvValue(name) {
+  if (!existsSync(envPath)) return undefined;
+  const match = readFileSync(envPath, 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
+  return match?.[1]?.trim();
+}
+function pick(name, fallback) {
+  return process.env[name] || readEnvValue(name) || fallback;
+}
 for (const { name, template } of PROFILES) {
   const tpl = PROFILE_TEMPLATES?.[template];
   if (!tpl) fail(`Template '${template}' unbekannt — verfügbar: ${templateKeys.join(', ')}`);
@@ -54,11 +65,30 @@ for (const { name, template } of PROFILES) {
   }
 
   // Unser Patch-Layer ist die Quelle der Wahrheit — überschreiben.
+  // Placeholders (__AUGMENTARES_*) werden aus der Umgebung gerendert
+  // (Container-Env hat Vorrang, sonst .env) — kein !!js, weil die
+  // !!js-Auswertung im Web-Config-Store Objekte statt Strings lieferte.
   const patchSrc = join(REPO, 'profiles', name, 'cordis.patch.yml');
   const patchDst = join(profileDir, 'cordis.patch.yml');
   if (!existsSync(patchSrc)) fail(`Patch-Layer fehlt im Repo: ${patchSrc}`);
-  copyFileSync(patchSrc, patchDst);
-  console.log(`[setup-profile] Patch-Layer kopiert: ${patchDst}`);
+  const values = {
+    __AUGMENTARES_LLM_BASE_URL__: pick('AUGMENTARES_LLM_BASE_URL', undefined),
+    __AUGMENTARES_LLM_API_KEY__: pick('AUGMENTARES_LLM_API_KEY', undefined),
+    __AUGMENTARES_LLM_MODEL__: pick('AUGMENTARES_LLM_MODEL', 'default-chat'),
+    __AUGMENTARES_OLARES_APP_ID__: pick('AUGMENTARES_OLARES_APP_ID', 'augmentares'),
+    __AUGMENTARES_BFL_USER__: pick('AUGMENTARES_BFL_USER', ''),
+  };
+  if (!values.__AUGMENTARES_LLM_BASE_URL__) {
+    fail('AUGMENTARES_LLM_BASE_URL ist weder in der Umgebung noch in .env gesetzt — Patch-Layer kann nicht gerendert werden.');
+  }
+  let rendered = readFileSync(patchSrc, 'utf8');
+  for (const [placeholder, value] of Object.entries(values)) {
+    if (value === undefined) continue;
+    rendered = rendered.split(placeholder).join(value);
+  }
+  if (rendered.includes('__AUGMENTARES_')) fail(`Patch-Layer ${patchSrc} enthält ungerenderte Placeholders.`);
+  writeFileSync(patchDst, rendered);
+  console.log(`[setup-profile] Patch-Layer gerendert: ${patchDst} (baseURL=${values.__AUGMENTARES_LLM_BASE_URL__}, model=${values.__AUGMENTARES_LLM_MODEL__})`);
 
   // Plugin-Auflösung: der cordis-Loader löst Patch-Einträge am nächsten
   // package.json-Vorfahren des Profilverzeichnisses auf (d. h. am Profil
@@ -75,12 +105,6 @@ for (const { name, template } of PROFILES) {
 }
 
 // .env-Gerüst (Repo-Root, gitignoret). Leere Pflichtwerte = lauter Abbruch.
-const envPath = join(REPO, '.env');
-function readEnvValue(name) {
-  if (!existsSync(envPath)) return undefined;
-  const match = readFileSync(envPath, 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
-  return match?.[1]?.trim();
-}
 if (!existsSync(envPath)) {
   writeFileSync(envPath, [
     '# Augmentares model routing — konsumiert von profiles/augmentares/cordis.patch.yml',

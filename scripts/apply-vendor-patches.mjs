@@ -138,6 +138,10 @@ for (const r of REPLACEMENTS) {
   }
   const content = readFileSync(target, "utf8");
   if (r.regex) {
+    if (content.includes(r.to)) {
+      console.log(`[vendor-patches] bereits angewendet: ${r.name}`);
+      continue;
+    }
     const matches = content.match(r.regex);
     if (!matches || matches.length < (r.minCount ?? 1)) {
       console.error(`[vendor-patches] MARKER FEHLT in ${r.file} — Regex für "${r.name}"`);
@@ -149,6 +153,10 @@ for (const r of REPLACEMENTS) {
     continue;
   }
   const count = content.split(r.from).length - 1;
+  if (count === 0 && content.includes(r.to)) {
+    console.log(`[vendor-patches] bereits angewendet: ${r.name}`);
+    continue;
+  }
   if (count !== 1) {
     console.error(`[vendor-patches] MARKER NICHT EINDEUTIG in ${r.file} — "${r.name}" (${count}x)`);
     failed = true;
@@ -166,6 +174,12 @@ for (const n of NEUTRALIZE) {
     continue;
   }
   const content = readFileSync(target, "utf8");
+  // Idempotent: bereits angewendet → überspringen (install.sh ruft das
+  // Skript nach jedem npm install auf, auch ohne Reinstall).
+  if (n.replacement ? content.includes(n.replacement) : content.includes(`function ${n.fn}(){}`)) {
+    console.log(`[vendor-patches] bereits angewendet: ${n.name}`);
+    continue;
+  }
   const sig = `function ${n.fn}(`;
   const start = content.indexOf(sig);
   if (start === -1 || content.indexOf(sig, start + 1) !== -1) {

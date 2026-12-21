@@ -303,6 +303,13 @@ else
   npm install --include=dev || die "npm install fehlgeschlagen (Ausgabe oben)."
 fi
 
+# Vendor-Patches (Debranding etc.) sind idempotent und dürfen nicht am
+# npm-install-Skip hängen — sonst greifen neue Patches erst nach Reinstall.
+# (postinstall läuft nur bei echtem npm install.)
+say ""
+say "=== Vendor-Patches ==="
+node scripts/apply-vendor-patches.mjs || die "Vendor-Patches fehlgeschlagen (Ausgabe oben)."
+
 # ---------------------------------------------------------------- Build
 say ""
 say "=== Build ==="

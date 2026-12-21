@@ -13,7 +13,8 @@
       "resizable": true,
       "enableInspector": true,
       "developerTools": true,
-      "enableServer": true
+      "enableServer": true,
+      "documentRoot": "/resources"
     }
   },
   "cli": {

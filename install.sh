@@ -218,7 +218,16 @@ if (( UPDATE == 1 )); then
   say ""
   say "=== Update ==="
   if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
-    git -C "$REPO_DIR" pull --ff-only || warn "git pull fehlgeschlagen — vorhandenen Stand wird installiert."
+    # Lokale Änderungen an getrackten Dateien blockieren das Pull — nicht
+    # still mit altem Stand weitermachen (sonst läuft unerkannt die alte
+    # Version). Laut abbrechen mit klarer Anleitung.
+    dirty="$(git -C "$REPO_DIR" status --porcelain --untracked-files=no || true)"
+    if [[ -n "$dirty" ]]; then
+      warn "Lokale Änderungen an getrackten Dateien würden das git pull blockieren:"
+      printf '%s\n' "$dirty"
+      die "Bitte zuerst aufräumen: 'git stash push -m augmentares-update' (wiederherstellbar, danach 'git stash pop') oder 'git checkout -- <Datei>' für Dateien, die weg können. Danach erneut: bash update.sh"
+    fi
+    git -C "$REPO_DIR" pull --ff-only || die "git pull fehlgeschlagen — es wird NICHT mit dem alten Stand weitergemacht. Ursache oben prüfen, dann erneut: bash update.sh"
     say "Stand: $(git -C "$REPO_DIR" log -1 --format='%h %s (%cr)' 2>/dev/null || echo '?')"
   else
     warn "$REPO_DIR ist kein git-Repo — pull übersprungen."

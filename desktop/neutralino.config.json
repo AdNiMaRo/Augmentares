@@ -15,6 +15,7 @@
       "developerTools": true,
       "openInspectorOnStartup": false,
       "enableServer": true,
+      "enableNativeAPI": true,
       "documentRoot": "/resources"
     }
   },

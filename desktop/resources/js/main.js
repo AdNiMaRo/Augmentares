@@ -125,7 +125,7 @@ async function pollForToken() {
       window.location.href = `http://127.0.0.1:${match[1]}/?token=${match[2]}`;
       return;
     }
-    if (attempts >= MAX_ATTEMPTS && Date.now() - startTime > 20000) {
+    if (Date.now() - startTime > 20000) {
       setStatus('Kein Login-Token — Server-Ausgabe:');
       showLog(await readLogTail());
       return;

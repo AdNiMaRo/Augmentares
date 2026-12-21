@@ -26,3 +26,7 @@ dist/
 .DS_Store
 # Chart-Package-Artefakt (olares-cli chart package)
 *.tgz
+
+# Neutralino Desktop (generiert)
+desktop/resources/js/neutralino.js
+desktop/bin/

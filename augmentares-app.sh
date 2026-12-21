@@ -20,10 +20,13 @@ command -v neu >/dev/null 2>&1 || {
   exit 1
 }
 
-# neutralino.js-Client beim ersten Start holen (wird von neu update geladen).
+# neutralino.js-Client aus @neutralinojs/lib (die CLI lädt ihn seit v6
+# nicht mehr mit). Einmalig installieren + nach resources/js kopieren.
 if [[ ! -f resources/js/neutralino.js ]]; then
-  echo "Lade Neutralino-Client (neu update) …"
-  neu update
+  echo "Lade Neutralino-Client (@neutralinojs/lib) …"
+  npm install --prefix . --no-audit --no-fund
+  mkdir -p resources/js
+  cp node_modules/@neutralinojs/lib/dist/neutralino.js resources/js/neutralino.js
 fi
 
 if [[ "${1:-}" == "--build" ]]; then

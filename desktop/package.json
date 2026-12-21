@@ -1,0 +1,9 @@
+{
+  "name": "augmentares-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Neutralino Desktop-App für die Augmentares Web-GUI",
+  "dependencies": {
+    "@neutralinojs/lib": "^6.11.0"
+  }
+}

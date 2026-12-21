@@ -17,8 +17,8 @@ Server-Prozess beendet.
 
 ```bash
 cd desktop
-neu update          # holt resources/js/neutralino.js (einmalig)
-neu run             # Fenster öffnen, Hot-Reload
+neu run           # lädt @neutralinojs/lib + resources/js/neutralino.js beim ersten Start
+neu run             # Fenster öffnen
 ```
 
 ## Build (Binary)

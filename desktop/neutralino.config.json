@@ -1,37 +1,23 @@
 {
-  "$schema": "https://neutralino.js.org/config-schema.json",
   "application": {
     "name": "Augmentares",
     "id": "com.adnimaro.augmentares",
-    "version": "0.1.0",
-    "license": "MIT"
+    "version": "0.1.0"
   },
   "modes": {
     "window": {
       "width": 1280,
       "height": 860,
       "title": "Augmentares",
-      "icon": "/resources/icons/icon.png",
-      "alwaysOnTop": false,
       "center": true,
       "resizable": true,
-      "fullScreen": false,
-      "hideCursor": false,
-      "borderless": false,
-      "transparent": false,
       "enableInspector": true,
-      "developerTools": true,
-      "minWidth": 720,
-      "minHeight": 480
+      "developerTools": true
     }
   },
   "cli": {
     "binaryName": "augmentares",
     "binaryDir": "bin",
-    "resourcesPath": "/resources",
-    "enableLogging": true
-  },
-  "environment": {
-    "AUGMENTARES_DESKTOP": "1"
+    "resourcesPath": "/resources"
   }
 }

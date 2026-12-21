@@ -18,6 +18,7 @@ const PORT = 3080;
 let serverId = null; // virtuelle Prozess-ID (für spawnedProcess-Events)
 let serverPid = null; // OS-PID
 let outputBuffer = '';
+let logLines = 0;
 
 const $status = document.getElementById('status');
 const $log = document.getElementById('log');
@@ -95,20 +96,21 @@ Neutralino.events.on('spawnedProcess', (evt) => {
   if (!serverId || detail.id !== serverId) return;
   if (detail.action === 'exit') {
     setStatus(`dsh-Server wurde beendet (Code ${detail.data}).`);
-    showLog('Server-Exit — letzte Ausgabe oben. Ist Port 3080 belegt oder fehlt das Profil?');
+    showLog('Server-Exit. Ausgabe oben prüfen: Port 3080 belegt? Profil vorhanden?');
     return;
   }
   if (detail.action !== 'stdOut' && detail.action !== 'stdErr') return;
   const chunk = String(detail.data || '');
+  // Ersten Output immer zeigen — sonst hängt der Start stumm.
+  if (logLines < 12) {
+    for (const line of chunk.split('\n')) {
+      if (line.trim()) { showLog(line.trim()); logLines++; }
+    }
+  }
   outputBuffer = (outputBuffer + chunk).slice(-8192);
   const match = outputBuffer.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/\?token=([A-Za-z0-9_-]+)/);
   if (match) {
     window.location.href = `http://127.0.0.1:${PORT}/?token=${match[1]}`;
-    return;
-  }
-  // Fehlerzeilen sichtbar machen, damit der Start nicht stumm hängt.
-  for (const line of chunk.split('\n')) {
-    if (/error|Error|fehlgeschlagen|EADDRINUSE|not found/i.test(line)) showLog(line.trim());
   }
 });
 
@@ -134,6 +136,9 @@ async function main() {
     }
     setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);
     await startServer(repoRoot);
+    setTimeout(() => {
+      if (serverId) setStatus('Kein Login-Token nach 20 s — Server-Ausgabe oben prüfen.');
+    }, 20000);
   } catch (err) {
     fail('Start fehlgeschlagen.', String(err?.message || err));
   }

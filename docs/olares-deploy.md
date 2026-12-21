@@ -38,6 +38,27 @@ Anonym-token-403 = Paket existiert auf ghcr (noch) nicht bzw. ist privat.
 Alles vor dem Pull ist verifiziert: Upload-Ingest, Install-Operation,
 Reference-Resolve.
 
+## Push-Blocker: „owner not found" beim ersten Paket (2026-12-13)
+
+Mit gültigem PAT (`repo, write:packages`, Login ok, Token-Flow verifiziert)
+scheitert `docker push ghcr.io/adnimaroma/augmentares:0.1.0` mit:
+
+```
+error from registry: not_found: owner not found
+```
+
+- Reproduziert mit Test-Image (`alpine:3.20` → `ghcr.io/adnimaroma/aug-push-test`)
+  und per roher Registry-API (`POST /v2/.../blobs/uploads/` → 403
+  `not_found: owner not found`) — also ghcr-seitig, nicht Docker/dind.
+- Pull löst den Owner auf (`manifest unknown`); nur Push scheitert.
+- Ursache (bekanntes ghcr-Verhalten): Das allererste Container-Paket eines
+  Accounts muss zuerst in der GitHub-Web-UI angelegt werden; danach pusht
+  der PAT normal.
+- **Benötigte Einmal-Aktion (User, ~30 s):**
+  https://github.com/users/AdNiMaRo/packages → **New package** →
+  **Container** → Name **`augmentares`** → Create.
+  Danach sofort: `docker push` + Install-Retry wie unten.
+
 ## Retry-Rezept nach dem Push
 
 ```bash

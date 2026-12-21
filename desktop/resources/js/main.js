@@ -49,24 +49,27 @@ async function pathExists(path) {
   }
 }
 
-// Repo-Root finden: von NLU_RESOURCE_DIR (…/desktop/resources) nach oben
-// gehen, bis die dsh-Binärdatei gefunden ist.
+// Repo-Root finden: von mehreren Kandidaten (NL_CWD ist im Dev-Modus
+// das desktop/-Verzeichnis, NLU_RESOURCE_DIR wird in v6 nicht gesetzt)
+// nach oben gehen, bis die dsh-Binärdatei gefunden ist.
 async function findRepoRoot() {
-  let dir = '';
-  try { dir = await Neutralino.os.getEnv('NLU_RESOURCE_DIR'); } catch { /* unten Fallback */ }
-  if (!dir) {
-    try {
-      const envs = await Neutralino.os.getEnvs();
-      dir = envs.NLU_RESOURCE_DIR || '';
-    } catch { /* wird unten gemeldet */ }
+  const candidates = [];
+  try {
+    const envs = await Neutralino.os.getEnvs();
+    if (envs.NLU_RESOURCE_DIR) candidates.push(envs.NLU_RESOURCE_DIR);
+    if (envs.HOME) candidates.push(`${envs.HOME}/Work/Augmentares`);
+  } catch { /* unten Fallback auf Globals */ }
+  for (const key of ['NLU_RESOURCE_DIR', 'NL_CWD', 'NL_PATH']) {
+    if (window[key] && !candidates.includes(window[key])) candidates.push(window[key]);
   }
-  if (!dir) return null;
-  dir = dir.replace(/\/$/, '');
-  for (let i = 0; i < 6; i++) {
-    if (await pathExists(`${dir}/node_modules/@deepseek-ai/dsh/lib/bin.js`)) return dir;
-    const parent = dir.replace(/\/[^/]+$/, '');
-    if (parent === dir || parent === '') break;
-    dir = parent;
+  for (const start of candidates) {
+    let dir = String(start).replace(/\/$/, '');
+    for (let i = 0; i < 6; i++) {
+      if (await pathExists(`${dir}/node_modules/@deepseek-ai/dsh/lib/bin.js`)) return dir;
+      const parent = dir.replace(/\/[^/]+$/, '');
+      if (parent === dir || parent === '') break;
+      dir = parent;
+    }
   }
   return null;
 }
@@ -119,7 +122,12 @@ async function main() {
     await Neutralino.init();
     const repoRoot = await findRepoRoot();
     if (!repoRoot) {
-      fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.');
+      const hints = [
+        `NL_CWD=${window.NL_CWD || '?'}`,
+        `NL_PATH=${window.NL_PATH || '?'}`,
+        `NLU_RESOURCE_DIR=${window.NLU_RESOURCE_DIR || '?'}`,
+      ].join(' · ');
+      fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.', hints);
       return;
     }
     setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);

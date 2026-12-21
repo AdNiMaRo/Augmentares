@@ -40,11 +40,13 @@ function fail(message, detail) {
   document.querySelector('.box').appendChild(p);
 }
 
+let lastProbeError = '';
 async function pathExists(path) {
   try {
     await Neutralino.filesystem.getStats(path);
     return true;
-  } catch {
+  } catch (err) {
+    lastProbeError = `${path} → ${err?.code || ''} ${err?.message || err}`;
     return false;
   }
 }
@@ -127,7 +129,7 @@ async function main() {
         `NL_PATH=${window.NL_PATH || '?'}`,
         `NLU_RESOURCE_DIR=${window.NLU_RESOURCE_DIR || '?'}`,
       ].join(' · ');
-      fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.', hints);
+      fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.', `${hints}\nProbe: ${lastProbeError || 'keine'}`);
       return;
     }
     setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);

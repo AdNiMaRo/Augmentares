@@ -11,7 +11,7 @@
 //
 // Phase 0: keine Patches — die Liste ist leer, der Check läuft trotzdem (Smoke).
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,70 @@ const PATCHES = [
   //   marker: 'config.provider === "olares-router"',
   //   patch: "patches/dsh-router-default-effort.patch",
   // },
+];
+
+/**
+ * Marker-geprüfte String-Replacements für Minified-Vendor-Code (Unified-Diffs
+ * sind auf einer Zeile unbrauchbar). Jeder Eintrag:
+ *   - `from` muss GENAU EINMAL in `file` vorkommen (sonst Build-Fehler).
+ *   - `to` ersetzt die Stelle 1:1.
+ * Debranding (2026-12-21): DeepSeek-Whale-Animation + Branding aus der
+ * Web-GUI entfernen. Die Plugins bleiben installiert (Loader-IDs), nur
+ * ihre sichtbare Markierung wird neutralisiert bzw. auf Augmentares umgestellt.
+ */
+const REPLACEMENTS = [
+  {
+    name: "debrand-boot-wordmark",
+    file: "node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-DhwETCdw.js",
+    from: 'this.wordmark=$e(he.wordmark,"HARNESS")',
+    to: 'this.wordmark=$e(he.wordmark,"AUGMENTARES")',
+  },
+  {
+    name: "debrand-index-title",
+    file: "node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html",
+    from: "<title>DeepSeek Harness</title>",
+    to: "<title>Augmentares</title>",
+  },
+  {
+    name: "debrand-product-title",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js",
+    from: "const productTitle=`DeepSeek Harness`;",
+    to: "const productTitle=`Augmentares`;",
+  },
+  {
+    name: "debrand-localbuild-label",
+    file: "node_modules/@deepseek-ai/dsh-client-locale/lib/client.js",
+    // Alle Locales: Fallback-Label der Sidebar-Branding auf Augmentares.
+    regex: /"brand\.localBuild":`[^`]*`/g,
+    to: '"brand.localBuild":`Augmentares`',
+    minCount: 1,
+  },
+];
+
+/**
+ * Neutralisiert die Funktion `fnName` in `file` auf `{}` (Body-Replace per
+ * Klammer-Zählung). Marker: Funktionsdefinition muss genau einmal vorkommen.
+ */
+const NEUTRALIZE = [
+  {
+    name: "debrand-brand-official-apply",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-brand-official/lib/client.js",
+    fn: "apply",
+  },
+  {
+    name: "debrand-fishlogo",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js",
+    fn: "FishLogo",
+    replacement:
+      "function FishLogo({size=24,className}){return(0,react_jsx_runtime.jsx)(`span`,{className,style:{display:`inline-flex`,alignItems:`center`,justifyContent:`center`,width:size,height:size,fontSize:size*.75,fontWeight:700,lineHeight:1},children:`A`})}",
+  },
+  {
+    name: "debrand-brandwordmark",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js",
+    fn: "BrandWordmark",
+    replacement:
+      "function BrandWordmark({size=24,className,includeMark=true}){return(0,react_jsx_runtime.jsx)(`span`,{className,style:{fontSize:size*.75,fontWeight:600,letterSpacing:`.02em`,whiteSpace:`nowrap`},children:`Augmentares`})}",
+  },
 ];
 
 let failed = false;
@@ -64,4 +128,93 @@ if (failed) {
   console.error("[vendor-patches] FEHLER — Build stoppt hier. Patches prüfen/re-basen.");
   process.exit(1);
 }
-console.log(`[vendor-patches] ok (${PATCHES.length} Patchesdeklarationen)`);
+
+for (const r of REPLACEMENTS) {
+  const target = path.join(REPO_ROOT, r.file);
+  if (!existsSync(target)) {
+    console.error(`[vendor-patches] ZIEL FEHLT: ${r.file}`);
+    failed = true;
+    continue;
+  }
+  const content = readFileSync(target, "utf8");
+  if (r.regex) {
+    const matches = content.match(r.regex);
+    if (!matches || matches.length < (r.minCount ?? 1)) {
+      console.error(`[vendor-patches] MARKER FEHLT in ${r.file} — Regex für "${r.name}"`);
+      failed = true;
+      continue;
+    }
+    writeFileSync(target, content.replace(r.regex, r.to));
+    console.log(`[vendor-patches] replaced (${matches.length}x): ${r.name}`);
+    continue;
+  }
+  const count = content.split(r.from).length - 1;
+  if (count !== 1) {
+    console.error(`[vendor-patches] MARKER NICHT EINDEUTIG in ${r.file} — "${r.name}" (${count}x)`);
+    failed = true;
+    continue;
+  }
+  writeFileSync(target, content.replace(r.from, r.to));
+  console.log(`[vendor-patches] replaced: ${r.name}`);
+}
+
+for (const n of NEUTRALIZE) {
+  const target = path.join(REPO_ROOT, n.file);
+  if (!existsSync(target)) {
+    console.error(`[vendor-patches] ZIEL FEHLT: ${n.file}`);
+    failed = true;
+    continue;
+  }
+  const content = readFileSync(target, "utf8");
+  const sig = `function ${n.fn}(`;
+  const start = content.indexOf(sig);
+  if (start === -1 || content.indexOf(sig, start + 1) !== -1) {
+    console.error(`[vendor-patches] FUNKTION NICHT EINDEUTIG in ${n.file} — "${n.name}"`);
+    failed = true;
+    continue;
+  }
+  // Parameter-Liste überspringen (Klammer-Tiefe), dann Body-{ finden.
+  let parenDepth = 0;
+  let open = -1;
+  for (let i = start + sig.length - 1; i < content.length; i++) {
+    if (content[i] === "(") parenDepth++;
+    else if (content[i] === ")") {
+      parenDepth--;
+      if (parenDepth === 0) { open = content.indexOf("{", i); break; }
+    }
+  }
+  if (open === -1) {
+    console.error(`[vendor-patches] BODY NICHT GEFUNDEN in ${n.file} — "${n.name}"`);
+    failed = true;
+    continue;
+  }
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < content.length; i++) {
+    if (content[i] === "{") depth++;
+    else if (content[i] === "}") {
+      depth--;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  if (end === -1) {
+    console.error(`[vendor-patches] Klammer-Zählung fehlgeschlagen in ${n.file} — "${n.name}"`);
+    failed = true;
+    continue;
+  }
+  const replacement = n.replacement ?? `function ${n.fn}(){}`;
+  writeFileSync(target, content.slice(0, start) + replacement + content.slice(end + 1));
+  const check = spawnSync("node", ["--check", target], { encoding: "utf8" });
+  if (check.status !== 0) {
+    console.error(`[vendor-patches] SYNTAX FEHLER nach "${n.name}" in ${n.file}\n${check.stderr}`);
+    failed = true;
+    continue;
+  }
+  console.log(`[vendor-patches] neutralized: ${n.name}`);
+}
+
+if (failed) {
+  console.error("[vendor-patches] FEHLER — Build stoppt hier. Patches prüfen/re-basen.");
+  process.exit(1);
+}
+console.log(`[vendor-patches] ok (${PATCHES.length} Diffs, ${REPLACEMENTS.length} Replacements, ${NEUTRALIZE.length} Neutralisierungen)`);

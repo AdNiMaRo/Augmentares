@@ -24,7 +24,9 @@
         displayName: Augmentares Gateway
         api: openai-completions
         baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
-        apiKeyEnv: !!js process.env.AUGMENTARES_LLM_API_KEY && 'AUGMENTARES_LLM_API_KEY'
+        # Plain String-Literal (siehe augmentares-web): die !!js-Variante
+        # lieferte im Config-Store ein Objekt statt String.
+        apiKeyEnv: AUGMENTARES_LLM_API_KEY
         # Hand-deklarierte Gateways haben keinen installierten Katalog — die
         # Modell-Liste ist Pflicht. IDs müssen zu AUGMENTARES_LLM_MODEL passen
         # oder hier ergänzt werden (pro User/Gateway konfigurierbar).

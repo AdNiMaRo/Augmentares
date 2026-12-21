@@ -27,7 +27,11 @@
         displayName: Augmentares Gateway
         api: openai-completions
         baseURL: !!js process.env.AUGMENTARES_LLM_BASE_URL
-        apiKeyEnv: !!js process.env.AUGMENTARES_LLM_API_KEY && 'AUGMENTARES_LLM_API_KEY'
+        # Plain String-Literal: die !!js-Variante lieferte im Web-Config-Store
+        # ein Objekt statt String → GUI-Fehler "apiKeyEnv expected string but
+        # got [object Object]" beim Abrufen der Modelle. Der Env-Var-Name ist
+        # konstant; der Wert wird zur Laufzeit aus process.env gelesen.
+        apiKeyEnv: AUGMENTARES_LLM_API_KEY
         # Router-Identität: der Edge-Gateway authentisiert Apps per Caller-Headern
         # statt per Key (Lares-Muster, packages/core/router/gateway.js). Der
         # Bearer-Wert bleibt Platzhalter — pi-ai-Schema verlangt ein apiKeyEnv.

@@ -37,6 +37,24 @@ try {
     console.error('resolve-model: /models lieferte keine Modelle');
     process.exit(1);
   }
+  // Katalog-Cache (best effort, nicht fatal): alle Modi (chat/tts/stt/
+  // image_generation/video/3d/embedding/rerank/search …) für GUI/Plugins.
+  try {
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const dir = join(process.env.DSH_HOME || '/data/dsh-home', '.augmentares');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'router-catalog.json'),
+      JSON.stringify(
+        { fetchedAt: new Date().toISOString(), baseURL: base, models },
+        null,
+        2,
+      ),
+    );
+  } catch {
+    /* Cache ist optional — Modell-ID hat Vorrang. */
+  }
   process.stdout.write(String(chat.id));
 } catch (err) {
   console.error(`resolve-model: ${err?.message ?? err}`);

@@ -13,6 +13,7 @@
       "resizable": true,
       "enableInspector": true,
       "developerTools": true,
+      "openInspectorOnStartup": false,
       "enableServer": true,
       "documentRoot": "/resources"
     }

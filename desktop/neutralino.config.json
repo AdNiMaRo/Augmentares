@@ -12,7 +12,8 @@
       "center": true,
       "resizable": true,
       "enableInspector": true,
-      "developerTools": true
+      "developerTools": true,
+      "enableServer": true
     }
   },
   "cli": {

@@ -22,8 +22,8 @@ const MAX_ATTEMPTS = 5;
 let tokenReceived = false;
 let serverId = null; // virtuelle Prozess-ID (für spawnedProcess-Events)
 let serverPid = null; // OS-PID
-let outputBuffer = '';
-let logLines = 0;
+let logPath = '';
+const startTime = Date.now();
 
 const $status = document.getElementById('status');
 const $log = document.getElementById('log');
@@ -85,47 +85,69 @@ async function findRepoRoot() {
 async function startServer(repoRoot) {
   attempts++;
   const bin = `${repoRoot}/node_modules/@deepseek-ai/dsh/lib/bin.js`;
-  const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${currentPort} --no-open`;
   const options = { cwd: repoRoot };
+  let home = '';
   try {
     const envs = await Neutralino.os.getEnvs();
-    if (envs.HOME) options.envs = { DSH_HOME: `${envs.HOME}/.dsh` };
+    home = envs.HOME || '';
+    if (home) options.envs = { DSH_HOME: `${home}/.dsh` };
   } catch { /* ohne DSH_HOME nutzt dsh seinen Default */ }
+  // Output in Datei umleiten (Shell-Redirect): Token per Polling aus der
+  // Datei lesen statt auf spawnedProcess-Events zu hoffen.
+  logPath = home ? `${home}/.dsh/augmentares-desktop.log` : `${repoRoot}/.augmentares-desktop.log`;
+  const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${currentPort} --no-open > "${logPath}" 2>&1`;
   const spawned = await Neutralino.os.spawnProcess(command, options);
   serverId = spawned.id;
   serverPid = spawned.pid;
   setStatus(`dsh-Server gestartet (PID ${serverPid}, Port ${currentPort}) — warte auf Login-Token …`);
+  pollForToken();
+}
+
+async function readLogTail(maxLines = 12) {
+  try {
+    const text = await Neutralino.filesystem.readFile(logPath);
+    const lines = String(text || '').trim().split('\n').filter(Boolean);
+    return lines.slice(-maxLines).join('\n');
+  } catch {
+    return '(Logdatei noch nicht lesbar)';
+  }
+}
+
+async function pollForToken() {
+  while (!tokenReceived) {
+    await new Promise((r) => setTimeout(r, 400));
+    if (tokenReceived) return;
+    let text = '';
+    try { text = await Neutralino.filesystem.readFile(logPath); } catch { continue; }
+    const match = String(text).match(/http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/\?token=([A-Za-z0-9_-]+)/);
+    if (match) {
+      tokenReceived = true;
+      window.location.href = `http://127.0.0.1:${match[1]}/?token=${match[2]}`;
+      return;
+    }
+    if (attempts >= MAX_ATTEMPTS && Date.now() - startTime > 20000) {
+      setStatus('Kein Login-Token — Server-Ausgabe:');
+      showLog(await readLogTail());
+      return;
+    }
+  }
 }
 
 Neutralino.events.on('spawnedProcess', (evt) => {
   const detail = evt.detail || {};
   if (!serverId || detail.id !== serverId) return;
-  if (detail.action === 'exit') {
-    if (!tokenReceived && attempts < MAX_ATTEMPTS) {
-      // Sofort-Exit (z. B. Port belegt): nächsten Port versuchen.
-      currentPort++;
-      serverId = null;
-      setStatus(`Server beendet (Code ${detail.data}) — versuche Port ${currentPort} …`);
-      setTimeout(() => startServer(currentRepoRoot).catch((err) => fail('Start fehlgeschlagen.', String(err?.message || err))), 500);
-      return;
-    }
-    setStatus(`dsh-Server wurde beendet (Code ${detail.data}).`);
-    showLog('Server-Exit. Ausgabe oben prüfen: Port belegt? Profil vorhanden?');
+  if (detail.action !== 'exit') return; // Output kommt per Logdatei-Polling
+  if (!tokenReceived && attempts < MAX_ATTEMPTS) {
+    // Sofort-Exit (z. B. Port belegt): nächsten Port versuchen.
+    currentPort++;
+    serverId = null;
+    setStatus(`Server beendet (Code ${detail.data}) — versuche Port ${currentPort} …`);
+    setTimeout(() => startServer(currentRepoRoot).catch((err) => fail('Start fehlgeschlagen.', String(err?.message || err))), 500);
     return;
   }
-  if (detail.action !== 'stdOut' && detail.action !== 'stdErr') return;
-  const chunk = String(detail.data || '');
-  // Ersten Output immer zeigen — sonst hängt der Start stumm.
-  if (logLines < 12) {
-    for (const line of chunk.split('\n')) {
-      if (line.trim()) { showLog(line.trim()); logLines++; }
-    }
-  }
-  outputBuffer = (outputBuffer + chunk).slice(-8192);
-  const match = outputBuffer.match(/http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/\?token=([A-Za-z0-9_-]+)/);
-  if (match) {
-    tokenReceived = true;
-    window.location.href = `http://127.0.0.1:${match[1]}/?token=${match[2]}`;
+  if (!tokenReceived) {
+    setStatus(`dsh-Server wurde beendet (Code ${detail.data}).`);
+    readLogTail().then(showLog);
   }
 });
 
@@ -152,9 +174,6 @@ async function main() {
     setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);
     currentRepoRoot = repoRoot;
     await startServer(repoRoot);
-    setTimeout(() => {
-      if (serverId) setStatus('Kein Login-Token nach 20 s — Server-Ausgabe oben prüfen.');
-    }, 20000);
   } catch (err) {
     fail('Start fehlgeschlagen.', String(err?.message || err));
   }

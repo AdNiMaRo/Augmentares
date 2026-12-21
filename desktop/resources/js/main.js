@@ -3,12 +3,21 @@
 // seiner Stdout und navigiert das Fenster zur GUI. Beim Fenster-Schließen
 // wird der Server-Prozess beendet.
 //
+// Neutralino-6-API-Hinweise (alle gegen lib 6.11.0 + native Quelle geprüft):
+// - spawnProcess liefert {id, pid}; Events kommen als 'spawnedProcess'
+//   mit detail {id, action: 'stdOut'|'stdErr'|'exit', data} — kein
+//   NL_SP_OUTPUT/NL_SP_EXIT.
+// - Kein Shell: kein `DSH_HOME=…`-Prefix im Command, stattdessen `envs`.
+// - Namespace heißt `filesystem`, Env-Helfer `getEnv`/`getEnvs`.
+//
 // Voraussetzung: Repo installiert (`bash install.sh` / `npm install` +
 // `npm run build` aus dem Repo-Root) und .env mit
 // AUGMENTARES_LLM_BASE_URL + AUGMENTARES_LLM_API_KEY gefüllt.
 
 const PORT = 3080;
-let serverPid = null;
+let serverId = null; // virtuelle Prozess-ID (für spawnedProcess-Events)
+let serverPid = null; // OS-PID
+let outputBuffer = '';
 
 const $status = document.getElementById('status');
 const $log = document.getElementById('log');
@@ -31,16 +40,32 @@ function fail(message, detail) {
   document.querySelector('.box').appendChild(p);
 }
 
+async function pathExists(path) {
+  try {
+    await Neutralino.filesystem.getStats(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Repo-Root finden: von NLU_RESOURCE_DIR (…/desktop/resources) nach oben
-// gehen, bis package.json + dsh-Binärdatei gefunden sind.
+// gehen, bis die dsh-Binärdatei gefunden ist.
 async function findRepoRoot() {
-  const { NLU_RESOURCE_DIR } = await Neutralino.os.getEnvirons();
-  let dir = NLU_RESOURCE_DIR;
-  for (let i = 0; i < 5; i++) {
-    const marker = await Neutralino.files.getInfo(`${dir}/node_modules/@deepseek-ai/dsh/lib/bin.js`).catch(() => null);
-    if (marker) return dir;
+  let dir = '';
+  try { dir = await Neutralino.os.getEnv('NLU_RESOURCE_DIR'); } catch { /* unten Fallback */ }
+  if (!dir) {
+    try {
+      const envs = await Neutralino.os.getEnvs();
+      dir = envs.NLU_RESOURCE_DIR || '';
+    } catch { /* wird unten gemeldet */ }
+  }
+  if (!dir) return null;
+  dir = dir.replace(/\/$/, '');
+  for (let i = 0; i < 6; i++) {
+    if (await pathExists(`${dir}/node_modules/@deepseek-ai/dsh/lib/bin.js`)) return dir;
     const parent = dir.replace(/\/[^/]+$/, '');
-    if (parent === dir) break;
+    if (parent === dir || parent === '') break;
     dir = parent;
   }
   return null;
@@ -48,51 +73,59 @@ async function findRepoRoot() {
 
 async function startServer(repoRoot) {
   const bin = `${repoRoot}/node_modules/@deepseek-ai/dsh/lib/bin.js`;
-  const dshHome = `${await Neutralino.os.getHomeDir()}/.dsh`;
-  const command = `DSH_HOME="${dshHome}" node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${PORT} --no-open`;
-  serverPid = await Neutralino.os.spawnProcess(command, {
-    cwd: repoRoot,
-    interceptOutput: true,
-  });
+  const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${PORT} --no-open`;
+  const options = { cwd: repoRoot };
+  try {
+    const envs = await Neutralino.os.getEnvs();
+    if (envs.HOME) options.envs = { DSH_HOME: `${envs.HOME}/.dsh` };
+  } catch { /* ohne DSH_HOME nutzt dsh seinen Default */ }
+  const spawned = await Neutralino.os.spawnProcess(command, options);
+  serverId = spawned.id;
+  serverPid = spawned.pid;
   setStatus(`dsh-Server gestartet (PID ${serverPid}) — warte auf Login-Token …`);
 }
 
-Neutralino.events.on('NL_SP_OUTPUT', (evt) => {
-  if (!evt.detail || evt.detail.pid !== serverPid) return;
-  const line = evt.detail.data || '';
-  const match = line.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/\?token=([A-Za-z0-9_-]+)/);
+Neutralino.events.on('spawnedProcess', (evt) => {
+  const detail = evt.detail || {};
+  if (!serverId || detail.id !== serverId) return;
+  if (detail.action === 'exit') {
+    setStatus(`dsh-Server wurde beendet (Code ${detail.data}).`);
+    showLog('Server-Exit — letzte Ausgabe oben. Ist Port 3080 belegt oder fehlt das Profil?');
+    return;
+  }
+  if (detail.action !== 'stdOut' && detail.action !== 'stdErr') return;
+  const chunk = String(detail.data || '');
+  outputBuffer = (outputBuffer + chunk).slice(-8192);
+  const match = outputBuffer.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/\?token=([A-Za-z0-9_-]+)/);
   if (match) {
     window.location.href = `http://127.0.0.1:${PORT}/?token=${match[1]}`;
-  } else if (/error|Error|fehlgeschlagen/i.test(line)) {
-    showLog(line.trim());
+    return;
   }
-});
-
-Neutralino.events.on('NL_SP_EXIT', (evt) => {
-  if (evt.detail && evt.detail.pid === serverPid) {
-    setStatus('dsh-Server wurde beendet.');
+  // Fehlerzeilen sichtbar machen, damit der Start nicht stumm hängt.
+  for (const line of chunk.split('\n')) {
+    if (/error|Error|fehlgeschlagen|EADDRINUSE|not found/i.test(line)) showLog(line.trim());
   }
 });
 
 Neutralino.events.on('windowClose', async () => {
-  if (serverPid) {
-    try { await Neutralino.os.killProcess(serverPid); } catch { /* bereits weg */ }
+  if (serverId) {
+    try { await Neutralino.os.updateSpawnedProcess(serverId, 'exit'); } catch { /* bereits weg */ }
   }
   Neutralino.app.exit();
 });
 
 async function main() {
-  await Neutralino.init();
-  const repoRoot = await findRepoRoot();
-  if (!repoRoot) {
-    fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.');
-    return;
-  }
-  setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);
   try {
+    await Neutralino.init();
+    const repoRoot = await findRepoRoot();
+    if (!repoRoot) {
+      fail('Repo-Root nicht gefunden. Aus dem Repo-Root `bash install.sh` ausführen, dann neu starten.');
+      return;
+    }
+    setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);
     await startServer(repoRoot);
   } catch (err) {
-    fail('Server konnte nicht gestartet werden.', String(err?.message || err));
+    fail('Start fehlgeschlagen.', String(err?.message || err));
   }
 }
 

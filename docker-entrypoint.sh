@@ -24,13 +24,24 @@ export DSH_HOME="${DSH_HOME:-/data/dsh-home}"
 log() { printf '[augmentares] %s\n' "$*"; }
 
 # --- 1) Modell auto-auflösen (Override gewinnt) ----------------------------
+# Retry-Loop: beim Pod-Start ist DNS/Egress zum Router oft noch nicht
+# bereit (observed 2026-12-21: erster Versuch schlägt fehl, Sekunden
+# später klappt resolve-model). Max. 10 Versuche à 3 s = 30 s Budget;
+# danach bewusst Fallback 'default-chat' (Boot darf nicht scheitern).
 if [ -z "${AUGMENTARES_LLM_MODEL:-}" ]; then
-  resolved="$(node "$APP_DIR/scripts/resolve-model.mjs" 2>/dev/null || true)"
-  if [ -n "$resolved" ]; then
-    AUGMENTARES_LLM_MODEL="$resolved"
-    export AUGMENTARES_LLM_MODEL
-    log "Modell auto-aufgelöst: $AUGMENTARES_LLM_MODEL"
-  else
+  attempt=0
+  while [ "$attempt" -lt 10 ]; do
+    resolved="$(node "$APP_DIR/scripts/resolve-model.mjs" 2>/dev/null || true)"
+    if [ -n "$resolved" ]; then
+      AUGMENTARES_LLM_MODEL="$resolved"
+      export AUGMENTARES_LLM_MODEL
+      log "Modell auto-aufgelöst: $AUGMENTARES_LLM_MODEL"
+      break
+    fi
+    attempt=$((attempt + 1))
+    if [ "$attempt" -lt 10 ]; then sleep 3; fi
+  done
+  if [ -z "${AUGMENTARES_LLM_MODEL:-}" ]; then
     log "Warnung: Modell-Auflösung fehlgeschlagen — Fallback 'default-chat'"
   fi
 fi

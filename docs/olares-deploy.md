@@ -38,26 +38,22 @@ Anonym-token-403 = Paket existiert auf ghcr (noch) nicht bzw. ist privat.
 Alles vor dem Pull ist verifiziert: Upload-Ingest, Install-Operation,
 Reference-Resolve.
 
-## Push-Blocker: „owner not found" beim ersten Paket (2026-12-13)
+## Root Cause Push-Fehler (2026-12-13/21): Owner-Tippfehler
 
-Mit gültigem PAT (`repo, write:packages`, Login ok, Token-Flow verifiziert)
-scheitert `docker push ghcr.io/adnimaroma/augmentares:0.1.0` mit:
+`docker push` scheiterte mit `not_found: owner not found`, weil das Chart
+`ghcr.io/adnimaroma/augmentares` trug — der GitHub-Username `AdNiMaRo`
+lowercased ist **`adnimaro`** (8 Zeichen, nicht 10). Mit dem korrekten
+Owner pusht der PAT normal; Container-Pakete entstehen beim ersten Push
+automatisch (kein „New package"-Button nötig). Das Paket ist danach
+standardmäßig `private` → Sichtbarkeit auf public stellen (UI oder
+`admin:package`-PAT), sonst pullt der Node anonym `unauthorized`.
 
-```
-error from registry: not_found: owner not found
-```
+## Boot-Race Modell-Auflösung (behoben in 0.1.2)
 
-- Reproduziert mit Test-Image (`alpine:3.20` → `ghcr.io/adnimaroma/aug-push-test`)
-  und per roher Registry-API (`POST /v2/.../blobs/uploads/` → 403
-  `not_found: owner not found`) — also ghcr-seitig, nicht Docker/dind.
-- Pull löst den Owner auf (`manifest unknown`); nur Push scheitert.
-- Ursache (bekanntes ghcr-Verhalten): Das allererste Container-Paket eines
-  Accounts muss zuerst in der GitHub-Web-UI angelegt werden; danach pusht
-  der PAT normal.
-- **Benötigte Einmal-Aktion (User, ~30 s):**
-  https://github.com/users/AdNiMaRo/packages → **New package** →
-  **Container** → Name **`augmentares`** → Create.
-  Danach sofort: `docker push` + Install-Retry wie unten.
+Beim Pod-Start schlug `resolve-model` sofort fehl (DNS/Egress noch nicht
+bereit), Sekunden später klappte es manuell. Entrypoint hat jetzt einen
+Retry-Loop (10× à 3 s), danach Fallback `default-chat`. Verifiziert:
+`Modell auto-aufgelöst: Olares/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF:AD-IQ4_XS`.
 
 ## Retry-Rezept nach dem Push
 

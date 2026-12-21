@@ -15,6 +15,11 @@
 // AUGMENTARES_LLM_BASE_URL + AUGMENTARES_LLM_API_KEY gefüllt.
 
 const PORT = 3080;
+let currentPort = PORT;
+let currentRepoRoot = '';
+let attempts = 0;
+const MAX_ATTEMPTS = 5;
+let tokenReceived = false;
 let serverId = null; // virtuelle Prozess-ID (für spawnedProcess-Events)
 let serverPid = null; // OS-PID
 let outputBuffer = '';
@@ -78,8 +83,9 @@ async function findRepoRoot() {
 }
 
 async function startServer(repoRoot) {
+  attempts++;
   const bin = `${repoRoot}/node_modules/@deepseek-ai/dsh/lib/bin.js`;
-  const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${PORT} --no-open`;
+  const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${currentPort} --no-open`;
   const options = { cwd: repoRoot };
   try {
     const envs = await Neutralino.os.getEnvs();
@@ -88,15 +94,23 @@ async function startServer(repoRoot) {
   const spawned = await Neutralino.os.spawnProcess(command, options);
   serverId = spawned.id;
   serverPid = spawned.pid;
-  setStatus(`dsh-Server gestartet (PID ${serverPid}) — warte auf Login-Token …`);
+  setStatus(`dsh-Server gestartet (PID ${serverPid}, Port ${currentPort}) — warte auf Login-Token …`);
 }
 
 Neutralino.events.on('spawnedProcess', (evt) => {
   const detail = evt.detail || {};
   if (!serverId || detail.id !== serverId) return;
   if (detail.action === 'exit') {
+    if (!tokenReceived && attempts < MAX_ATTEMPTS) {
+      // Sofort-Exit (z. B. Port belegt): nächsten Port versuchen.
+      currentPort++;
+      serverId = null;
+      setStatus(`Server beendet (Code ${detail.data}) — versuche Port ${currentPort} …`);
+      setTimeout(() => startServer(currentRepoRoot).catch((err) => fail('Start fehlgeschlagen.', String(err?.message || err))), 500);
+      return;
+    }
     setStatus(`dsh-Server wurde beendet (Code ${detail.data}).`);
-    showLog('Server-Exit. Ausgabe oben prüfen: Port 3080 belegt? Profil vorhanden?');
+    showLog('Server-Exit. Ausgabe oben prüfen: Port belegt? Profil vorhanden?');
     return;
   }
   if (detail.action !== 'stdOut' && detail.action !== 'stdErr') return;
@@ -108,9 +122,10 @@ Neutralino.events.on('spawnedProcess', (evt) => {
     }
   }
   outputBuffer = (outputBuffer + chunk).slice(-8192);
-  const match = outputBuffer.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/\?token=([A-Za-z0-9_-]+)/);
+  const match = outputBuffer.match(/http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/\?token=([A-Za-z0-9_-]+)/);
   if (match) {
-    window.location.href = `http://127.0.0.1:${PORT}/?token=${match[1]}`;
+    tokenReceived = true;
+    window.location.href = `http://127.0.0.1:${match[1]}/?token=${match[2]}`;
   }
 });
 
@@ -135,6 +150,7 @@ async function main() {
       return;
     }
     setStatus(`Repo: ${repoRoot} — starte dsh-Server …`);
+    currentRepoRoot = repoRoot;
     await startServer(repoRoot);
     setTimeout(() => {
       if (serverId) setStatus('Kein Login-Token nach 20 s — Server-Ausgabe oben prüfen.');

@@ -16,6 +16,7 @@
     "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json",
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/skills/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit",
     "test:installer": "bash tests/installer-test.sh",
+    "test:setup-profile": "node --test tests/setup-profile.test.mjs",
     "postinstall": "node scripts/apply-vendor-patches.mjs"
   },
   "devDependencies": {

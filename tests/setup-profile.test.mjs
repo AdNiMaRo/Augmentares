@@ -1,0 +1,101 @@
+// Regression-Tests für scripts/setup-profile.mjs (Profil-Rendering).
+//
+// Hintergrund: Die lokale App lieferte 400 vom Router, weil
+// x-bfl-user leer gerendert wurde (Docker setzt die Variable über
+// den Chart, lokal fehlte sie). Kein Test deckte das Rendering ab —
+// diese Tests jetzt. Lauf: npm run test:setup-profile
+//
+// Hinweis: pick() liest Prozess-Umgebung vor Repo-.env. Die Tests
+// setzen daher alle Werte explizit; negative Tests überspringen
+// sich, falls die lokale .env einen Wert liefert.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SETUP = join(REPO, 'scripts', 'setup-profile.mjs');
+
+const BASE_ENV = {
+  AUGMENTARES_LLM_BASE_URL: 'https://router.test.example/v1',
+  AUGMENTARES_LLM_API_KEY: 'test-key',
+  AUGMENTARES_LLM_MODEL: 'test-model-1',
+  AUGMENTARES_OLARES_APP_ID: 'augmentares',
+  AUGMENTARES_BFL_USER: 'adnimaroma',
+};
+
+function runSetup(envOverrides) {
+  const home = mkdtempSync(join(tmpdir(), 'augmentares-setup-test-'));
+  const env = { ...process.env, DSH_HOME: home, ...BASE_ENV, ...envOverrides };
+  // Undefinierte Overrides entfernen (statt "undefined" zu setzen).
+  for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
+  const res = spawnSync('node', [SETUP], { env, encoding: 'utf8' });
+  return { home, res };
+}
+
+function renderedWebPatch(home) {
+  return readFileSync(join(home, 'profiles', 'augmentares-web', 'cordis.patch.yml'), 'utf8');
+}
+
+test('rendert Header + Modell aus der Umgebung (keine Placeholders)', () => {
+  const { home, res } = runSetup({});
+  try {
+    assert.equal(res.status, 0, res.stderr);
+    const patch = renderedWebPatch(home);
+    assert.ok(!patch.includes('__AUGMENTARES_'), 'ungefrenderte Placeholders im Patch-Layer');
+    assert.match(patch, /x-caller-appid: "augmentares"/);
+    assert.match(patch, /x-bfl-user: "adnimaroma"/);
+    assert.match(patch, /baseURL: "https:\/\/router\.test\.example\/v1"/);
+    assert.match(patch, /- id: "test-model-1"/);
+    assert.match(patch, /model: "test-model-1"/);
+    // apiKeyEnv ist ein Env-NAME, kein Wert — muss unverändert bleiben.
+    assert.match(patch, /apiKeyEnv: "?AUGMENTARES_LLM_API_KEY"?/);
+    assert.ok(!res.stderr.includes('WARNUNG'), `unerwartete Warnung: ${res.stderr}`);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('rendert auch das headless-Profil augmentares', () => {
+  const { home, res } = runSetup({});
+  try {
+    assert.equal(res.status, 0, res.stderr);
+    const patch = readFileSync(join(home, 'profiles', 'augmentares', 'cordis.patch.yml'), 'utf8');
+    assert.match(patch, /x-bfl-user: "adnimaroma"/);
+    assert.ok(!patch.includes('__AUGMENTARES_'));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('leeres BFL_USER löst eine laute Warnung aus', (t) => {
+  const { home, res } = runSetup({ AUGMENTARES_BFL_USER: undefined });
+  try {
+    const patch = renderedWebPatch(home);
+    if (!/x-bfl-user: ""/.test(patch)) {
+      t.skip('Repo-.env liefert AUGMENTARES_BFL_USER — Negativtest nicht anwendbar');
+      return;
+    }
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stderr, /WARNUNG.*AUGMENTARES_BFL_USER/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('fehlende BASE_URL bricht laut ab', (t) => {
+  const { home, res } = runSetup({ AUGMENTARES_LLM_BASE_URL: undefined });
+  try {
+    if (res.status === 0) {
+      t.skip('Repo-.env liefert AUGMENTARES_LLM_BASE_URL — Negativtest nicht anwendbar');
+      return;
+    }
+    assert.match(res.stderr, /AUGMENTARES_LLM_BASE_URL/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

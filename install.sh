@@ -352,6 +352,9 @@ if [[ ! -f "$ENV_FILE" ]]; then
 AUGMENTARES_LLM_BASE_URL=
 AUGMENTARES_LLM_API_KEY=
 # AUGMENTARES_LLM_MODEL=default-chat
+# Olares-Username für den x-bfl-user-Header am Router-Edge
+# (ohne ihn leitet der Router auf die Auth-Seite um -> 400)
+AUGMENTARES_BFL_USER=
 EOENV
 fi
 env_get() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-; }

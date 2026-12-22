@@ -81,6 +81,12 @@ for (const { name, template } of PROFILES) {
   if (!values.__AUGMENTARES_LLM_BASE_URL__) {
     fail('AUGMENTARES_LLM_BASE_URL ist weder in der Umgebung noch in .env gesetzt — Patch-Layer kann nicht gerendert werden.');
   }
+  if (!values.__AUGMENTARES_BFL_USER__) {
+    // Ohne x-bfl-user leitet der Router-Edge auf die Olares-Auth-Seite um
+    // (400 Bad Request) statt die API zu bedienen. Nur Warnung: bei
+    // Nicht-Router-Endpunkten (z. B. lokales Ollama) ist der Header egal.
+    console.warn('[setup-profile] WARNUNG: AUGMENTARES_BFL_USER ist leer — Chat-Anfragen an den Router scheitern (400, Auth-Redirect). Trage in .env deinen Olares-Username ein, z. B. AUGMENTARES_BFL_USER=adnimaroma, und führe update.sh erneut aus.');
+  }
   let rendered = readFileSync(patchSrc, 'utf8');
   for (const [placeholder, value] of Object.entries(values)) {
     if (value === undefined) continue;

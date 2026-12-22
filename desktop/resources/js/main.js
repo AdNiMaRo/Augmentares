@@ -85,15 +85,16 @@ async function findRepoRoot() {
 async function startServer(repoRoot) {
   attempts++;
   const bin = `${repoRoot}/node_modules/@deepseek-ai/dsh/lib/bin.js`;
+  // WICHTIG: keine `envs`-Option — TinyProcessLib ersetzt damit die GANZE
+  // Umgebung des Childs (kein PATH mehr), dann findet die Shell `node`
+  // (liegt in ~/.nvm/...) nicht und der Prozess stirbt lautlos.
+  // dsh nutzt per Default ~/.dsh — genau dort liegt das Profil.
   const options = { cwd: repoRoot };
   let home = '';
   try {
     const envs = await Neutralino.os.getEnvs();
     home = envs.HOME || '';
-    if (home) options.envs = { DSH_HOME: `${home}/.dsh` };
-  } catch { /* ohne DSH_HOME nutzt dsh seinen Default */ }
-  // Output in Datei umleiten (Shell-Redirect): Token per Polling aus der
-  // Datei lesen statt auf spawnedProcess-Events zu hoffen.
+  } catch { /* Logdatei landet dann im Repo-Root */ }
   logPath = home ? `${home}/.dsh/augmentares-desktop.log` : `${repoRoot}/.augmentares-desktop.log`;
   const command = `node "${bin}" --profile augmentares-web --host 127.0.0.1 --port ${currentPort} --no-open > "${logPath}" 2>&1`;
   const spawned = await Neutralino.os.spawnProcess(command, options);

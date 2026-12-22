@@ -22,6 +22,20 @@ command -v neu >/dev/null 2>&1 || {
   exit 1
 }
 
+# Node >= 22 zwingend: bin.js nutzt import.meta.main (Node 22.12+) —
+# unter Node 20 beendet sich dsh lautlos mit Exit 0, ohne Ausgabe.
+# Gleiche nvm-Logik wie install.sh.
+if [[ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 22 ]]; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "$NVM_DIR/nvm.sh" ]] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1 && nvm use 22 >/dev/null 2>&1; then
+    :
+  else
+    echo "Node >= 22 erforderlich (aktuell: $(node --version 2>/dev/null || echo 'kein Node'))." >&2
+    echo "Bitte: nvm use 22 — oder zuerst 'bash install.sh' ausführen." >&2
+    exit 1
+  fi
+fi
+
 [[ -f ../node_modules/@deepseek-ai/dsh/lib/bin.js ]] || {
   echo "Repo nicht installiert — zuerst aus dem Repo-Root: bash install.sh" >&2
   exit 1

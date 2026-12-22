@@ -132,4 +132,12 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "Starte Fenster — Server bootet parallel (Log: $LOG)"
-"$NEU_BIN" run
+# Release-Binary statt Dev-Mode: `neu run` (Auto-Reload + Dev-Extension)
+# ist deutlich langsamer. Bauen, wenn das Binary fehlt oder Ressourcen
+# neuer sind, dann das Binary direkt starten.
+APP_BIN="bin/augmentares"
+if [[ ! -x "$APP_BIN" ]] || find resources neutralino.config.json -type f -newer "$APP_BIN" -print -quit 2>/dev/null | grep -q .; then
+  echo "Baue Release-Binary ($APP_BIN) …"
+  "$NEU_BIN" build
+fi
+"./$APP_BIN"

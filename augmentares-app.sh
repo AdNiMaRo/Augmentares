@@ -59,6 +59,37 @@ if [[ "${1:-}" == "--build" ]]; then
   exit 0
 fi
 
+# Neutralino-Binary sicherstellen: `neu run` lädt es normalerweise selbst
+# herunter — auf manchen Systemen bleibt das aus (chmod ENOENT auf
+# bin/neutralino-linux_x64). Dann hier explizit ziehen: Release-Zip der
+# CLI-Version, nur das Linux-Binary extrahieren.
+case "$(uname -m)" in
+  x86_64) NL_BIN_NAME="neutralino-linux_x64" ;;
+  aarch64|arm64) NL_BIN_NAME="neutralino-linux_arm64" ;;
+  *) echo "Plattform $(uname -m) nicht unterstützt — Binary manuell nach desktop/bin/ legen." >&2; exit 1 ;;
+esac
+if [[ ! -x "bin/$NL_BIN_NAME" ]]; then
+  NL_VERSION="$("$NEU_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  NL_VERSION="${NL_VERSION:-6.11.0}"
+  echo "Lade Neutralino-Binary v$NL_VERSION ($NL_BIN_NAME) …"
+  mkdir -p bin
+  NL_ZIP="bin/neutralinojs-v$NL_VERSION.zip"
+  curl -fsSL "https://github.com/neutralinojs/neutralinojs/releases/download/v$NL_VERSION/neutralinojs-v$NL_VERSION.zip" -o "$NL_ZIP" \
+    || { echo "Download fehlgeschlagen — Internet/GitHub erreichbar? Dann: neu update" >&2; exit 1; }
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract(sys.argv[2], "bin")' "$NL_ZIP" "$NL_BIN_NAME" \
+      || { echo "Entpacken fehlgeschlagen." >&2; exit 1; }
+  elif command -v unzip >/dev/null 2>&1; then
+    unzip -o -j "$NL_ZIP" "$NL_BIN_NAME" -d bin >/dev/null \
+      || { echo "Entpacken fehlgeschlagen." >&2; exit 1; }
+  else
+    echo "Weder python3 noch unzip gefunden — $NL_ZIP manuell entpacken nach bin/." >&2
+    exit 1
+  fi
+  chmod +x "bin/$NL_BIN_NAME"
+  rm -f "$NL_ZIP"
+fi
+
 # dsh-Web-Server im Hintergrund starten (Port 3080, bei sofortigem Exit
 # bis 3084 hochzählen). WICHTIG: cwd = Repo-Root, sonst findet
 # loadLayeredEnv die .env nicht und der Chat hat kein Credential.

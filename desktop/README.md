@@ -1,40 +1,47 @@
 # Augmentares Desktop (Neutralino)
 
 Lokal, nativ: Die Web-GUI läuft in einem Desktop-Fenster statt im Browser.
-Neutralino startet beim Öffnen den `dsh`-Web-Server lokal
-(`127.0.0.1:3080`, Profil `augmentares-web`), parst den Login-Token aus
-seiner Ausgabe und navigiert das Fenster zur GUI. Beim Schließen wird der
-Server-Prozess beendet.
+`augmentares-app.sh` startet den `dsh`-Web-Server aus der Shell
+(`127.0.0.1:3080`, Profil `augmentares-web`) und baut das Neutralino-
+Release-Binary (`dist/augmentares`), das den Login-Token aus
+`~/.dsh/augmentares-desktop.log` liest und zur GUI navigiert. Beim
+Beenden wird der Server mitbeendet.
 
 ## Voraussetzungen
 
-- Repo installiert: `bash install.sh` (oder `npm install` + `npm run build`
-  aus dem Repo-Root) und `.env` mit `AUGMENTARES_LLM_BASE_URL` +
-  `AUGMENTARES_LLM_API_KEY` gefüllt.
-- Neutralino CLI: `npm install -g @neutralinojs/neu`
+- Repo installiert: `bash install.sh` und `.env` gefüllt:
+  - `AUGMENTARES_LLM_BASE_URL` — z. B. `https://router.<zone>/v1`
+  - `AUGMENTARES_LLM_API_KEY` — **siehe unten (Router-Key)**
+  - `AUGMENTARES_BFL_USER` — Olares-Username (z. B. `adnimaroma`)
+- Neutralino CLI: `npm install -g @neutralinojs/neu` (das Binary
+  lädt das Skript bei Bedarf selbst herunter)
 
-## Entwicklung
+## Router-Key (wichtig!)
+
+Der Olares-Router-Edge stempelt `x-caller-appid`/`x-bfl-user` selbst
+und leitet externe Aufrufer (LAN-Rechner wie die ACER1) auf die
+SSO-Anmeldung um (303 → `auth.<zone>.olares.com`, GUI zeigt 400).
+Die Header allein reichen also nicht — externe Clients brauchen
+einen `sk-*`-Bearer-Key:
+
+1. Router-App in der Olares-Market/Dashboard öffnen (Model Console).
+2. Keys → Key ausstellen, Name z. B. `augmentares-desktop`
+   (keine Modell-Einschränkung, damit alle Modalitäten gehen).
+3. Key einmalig kopieren und in `~/Work/Augmentares/.env` eintragen:
+   `AUGMENTARES_LLM_API_KEY=sk-…`
+4. `bash update.sh && ./augmentares-app.sh`
+
+Der Chat und „Verfügbare Modelle abrufen" gehen dann direkt durch.
+
+## Start
 
 ```bash
-cd desktop
-neu run           # lädt @neutralinojs/lib + resources/js/neutralino.js beim ersten Start
-neu run             # Fenster öffnen
+./augmentares-app.sh            # Fenster öffnen (Release-Binary)
+./augmentares-app.sh --build    # nur bauen
 ```
-
-## Build (Binary)
-
-```bash
-neu build
-# → desktop/bin/augmentares (Linux), .exe (Windows) bzw. .app (macOS)
-```
-
-Hinweis: Das Binary allein reicht nicht — es braucht das installierte Repo
-(inkl. `node_modules`) im selben Verzeichnisbaum, weil der Server aus dem
-Repo gestartet wird. `neu run`/`neu build` werden deshalb aus dem Repo
-aufgerufen.
 
 ## Dateien
 
 - `neutralino.config.json` — Fenster/CLI-Konfiguration
-- `resources/index.html` — Startbildschirm (lädt bis der Token da ist)
-- `resources/js/main.js` — Server-Start, Token-Parsing, Cleanup
+- `resources/index.html` — Startbildschirm (wartet auf den Token)
+- `resources/js/main.js` — pollt die Server-Logdatei, navigiert zur GUI

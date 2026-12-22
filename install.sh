@@ -350,6 +350,9 @@ if [[ ! -f "$ENV_FILE" ]]; then
   cat > "$ENV_FILE" <<'EOENV'
 # Augmentares model routing — konsumiert von profiles/*/cordis.patch.yml
 AUGMENTARES_LLM_BASE_URL=
+# Router-Edge (extern): sk-*-Bearer-Key aus der Router-Model-Console
+# ausstellen (Keys → ausstellen). Ohne Key leitet der Edge auf SSO um
+# (303/400). Für Gateways ohne Auth genügt ein Platzhalter.
 AUGMENTARES_LLM_API_KEY=
 # AUGMENTARES_LLM_MODEL=default-chat
 # Olares-Username für den x-bfl-user-Header am Router-Edge

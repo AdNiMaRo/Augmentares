@@ -99,3 +99,12 @@ test('fehlende BASE_URL bricht laut ab', (t) => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// Statischer Guard: Das .env-Gerüst in install.sh muss die Variablen
+// enthalten, ohne die der Router-Edge extern 303/400 liefert
+// (BFL_USER-Header + sk-*-Key statt Platzhalter).
+test('install.sh scaffoldet BFL_USER und dokumentiert den sk-*-Key', () => {
+  const install = readFileSync(join(REPO, 'install.sh'), 'utf8');
+  assert.match(install, /^AUGMENTARES_BFL_USER=$/m, 'BFL_USER fehlt im .env-Gerüst');
+  assert.match(install, /sk-\*|sk-…/, 'API-KEY-Hinweis ohne sk-*-Key fehlt');
+});

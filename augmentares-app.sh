@@ -21,6 +21,9 @@ command -v neu >/dev/null 2>&1 || {
   echo "Neutralino CLI 'neu' fehlt — installieren: npm install -g @neutralinojs/neu" >&2
   exit 1
 }
+# Pfad VOR dem nvm-Wechsel sichern: `nvm use 22` ersetzt den PATH,
+# und neu ist oft als global unter einer anderen Node-Version installiert.
+NEU_BIN="$(command -v neu)"
 
 # Node >= 22 zwingend: bin.js nutzt import.meta.main (Node 22.12+) —
 # unter Node 20 beendet sich dsh lautlos mit Exit 0, ohne Ausgabe.
@@ -51,7 +54,7 @@ if [[ ! -f resources/js/neutralino.js ]]; then
 fi
 
 if [[ "${1:-}" == "--build" ]]; then
-  neu build
+  "$NEU_BIN" build
   echo "Binary: desktop/bin/augmentares (Linux) bzw. .exe/.app"
   exit 0
 fi
@@ -95,4 +98,4 @@ if [[ -z "$TOKEN_URL" ]]; then
 fi
 
 echo "dsh-Server läuft: $TOKEN_URL (Log: $LOG)"
-neu run
+"$NEU_BIN" run

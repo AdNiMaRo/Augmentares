@@ -69,7 +69,9 @@ case "$(uname -m)" in
   *) echo "Plattform $(uname -m) nicht unterstützt — Binary manuell nach desktop/bin/ legen." >&2; exit 1 ;;
 esac
 if [[ ! -x "bin/$NL_BIN_NAME" ]]; then
-  NL_VERSION="$("$NEU_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  # || true: pipefail + grep ohne Treffer darf hier nicht per set -e
+  # das ganze Skript lautlos beenden (Fallback 6.11.0).
+  NL_VERSION="$( "$NEU_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true )"
   NL_VERSION="${NL_VERSION:-6.11.0}"
   echo "Lade Neutralino-Binary v$NL_VERSION ($NL_BIN_NAME) …"
   mkdir -p bin

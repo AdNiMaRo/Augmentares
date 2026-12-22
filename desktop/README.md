@@ -33,6 +33,21 @@ einen `sk-*`-Bearer-Key:
 
 Der Chat und „Verfügbare Modelle abrufen" gehen dann direkt durch.
 
+## Router-Eingang auf der Olares-Seite (wichtig!)
+
+Der Router-Eingang (`router-frontend`) steht standardmäßig auf
+Auth-Level `internal` — nur Intra-Cluster-Verkehr wird durchgelassen.
+Externe Clients (LAN-Rechner wie die ACER1) bekommen sonst 303/400
+auf die SSO-Seite, egal mit welchem Key. Einmalig setzen:
+
+```bash
+olares-cli settings apps policy set router router-frontend \
+  --sub-policy "uri=/v1,policy=public"
+```
+
+Der Edge lässt dann `/v1`-Calls ohne SSO durch; der Router prüft
+den `sk-*`-Key selbst. Greift nach kurzer Propagierungszeit.
+
 ## Start
 
 ```bash

@@ -172,7 +172,6 @@ for (const r of REPLACEMENTS) {
       continue;
     }
     writeFileSync(target, content.replace(r.regex, r.to));
-    changed = true;
     console.log(`[vendor-patches] replaced (${matches.length}x): ${r.name}`);
     continue;
   }

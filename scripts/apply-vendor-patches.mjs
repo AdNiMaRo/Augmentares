@@ -65,6 +65,15 @@ const REPLACEMENTS = [
     to: '"brand.localBuild":`Augmentares`',
     minCount: 1,
   },
+  {
+    // Login-/Onboarding-Modal: "DeepSeek-Konto" in allen Locales neutralisieren.
+    name: "debrand-account-locales-lib",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-settings-account/lib/client.js",
+    regex: /DeepSeek/g,
+    to: "Augmentares",
+    absent: "DeepSeek",
+    minCount: 1,
+  },
 ];
 
 /**
@@ -90,6 +99,15 @@ const NEUTRALIZE = [
     fn: "BrandWordmark",
     replacement:
       "function BrandWordmark({size=24,className,includeMark=true}){return(0,react_jsx_runtime.jsx)(`span`,{className,style:{fontSize:size*.75,fontWeight:600,letterSpacing:`.02em`,whiteSpace:`nowrap`},children:`Augmentares`})}",
+  },
+  {
+    // Hero-Wal: Fallback `HeroFish` im Conversation-Paket, wenn kein
+    // Plugin den Slot `conversation.hero.brand.mark` füllt.
+    name: "debrand-herofish",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+    fn: "HeroFish",
+    replacement:
+      "function HeroFish({hovering}){return(0,react_jsx_runtime.jsx)(`span`,{style:{display:`inline-flex`,alignItems:`center`,justifyContent:`center`,width:34,height:34,fontSize:24,fontWeight:700,lineHeight:1},children:`A`})}",
   },
 ];
 
@@ -121,6 +139,7 @@ for (const p of PATCHES) {
     failed = true;
     continue;
   }
+
   console.log(`[vendor-patches] applied: ${p.name}`);
 }
 
@@ -138,7 +157,11 @@ for (const r of REPLACEMENTS) {
   }
   const content = readFileSync(target, "utf8");
   if (r.regex) {
-    if (content.includes(r.to)) {
+    // Idempotenz: mit `absent` (z. B. DeepSeek→Augmentares) gilt der Patch
+    // als erledigt, wenn der Quellwert weg ist; ohne `absent` (Regex matched
+    // auch die Zielausgabe, z. B. brand.localBuild) gilt er als erledigt,
+    // wenn der exakte Zielwert schon steht.
+    if (r.absent ? !content.includes(r.absent) : content.includes(r.to)) {
       console.log(`[vendor-patches] bereits angewendet: ${r.name}`);
       continue;
     }
@@ -149,6 +172,7 @@ for (const r of REPLACEMENTS) {
       continue;
     }
     writeFileSync(target, content.replace(r.regex, r.to));
+    changed = true;
     console.log(`[vendor-patches] replaced (${matches.length}x): ${r.name}`);
     continue;
   }
@@ -163,6 +187,7 @@ for (const r of REPLACEMENTS) {
     continue;
   }
   writeFileSync(target, content.replace(r.from, r.to));
+
   console.log(`[vendor-patches] replaced: ${r.name}`);
 }
 
@@ -218,11 +243,16 @@ for (const n of NEUTRALIZE) {
   }
   const replacement = n.replacement ?? `function ${n.fn}(){}`;
   writeFileSync(target, content.slice(0, start) + replacement + content.slice(end + 1));
-  const check = spawnSync("node", ["--check", target], { encoding: "utf8" });
-  if (check.status !== 0) {
-    console.error(`[vendor-patches] SYNTAX FEHLER nach "${n.name}" in ${n.file}\n${check.stderr}`);
-    failed = true;
-    continue;
+
+  // .ts/.tsx (src-Patches): node --check versteht JSX/TS nicht — der
+  // Rebuild prüft die Syntax. Nur .js/.mjs syntax-checken.
+  if (!/\.(ts|tsx)$/.test(n.file)) {
+    const check = spawnSync("node", ["--check", target], { encoding: "utf8" });
+    if (check.status !== 0) {
+      console.error(`[vendor-patches] SYNTAX FEHLER nach "${n.name}" in ${n.file}\n${check.stderr}`);
+      failed = true;
+      continue;
+    }
   }
   console.log(`[vendor-patches] neutralized: ${n.name}`);
 }

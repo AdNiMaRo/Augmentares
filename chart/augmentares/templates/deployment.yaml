@@ -73,6 +73,10 @@ spec:
               value: "augmentares"
             - name: AUGMENTARES_BFL_USER
               value: {{ .Values.bfl.username | quote }}
+            # olares-cli-Credential (plattformverwaltetes Secret, falls im
+            # Namespace vorhanden) — Runtime für die olares-*-Skills.
+            - name: OLARES_CLI_CREDENTIALS_DIR
+              value: /olares/credentials
             # dsh-web-Trust-Fence: öffentlicher Entrance + LAN-Variante
             # <prefix>.<user>.olares.local (Lares-Muster).
             - name: DSH_TRUSTED_HOST
@@ -107,8 +111,18 @@ spec:
             - name: app-data
               mountPath: /data
               subPath: data
+            - name: olares-cli-credential
+              mountPath: /olares/credentials
+              readOnly: true
       volumes:
         - name: app-data
           hostPath:
             path: {{ .Values.userspace.appData }}
             type: DirectoryOrCreate
+        # Plattformverwaltetes olares-cli-Credential (Secret). optional:
+        # Fehlt es im Namespace, startet der Pod trotzdem — `skills install`
+        # ist lokal, nur die CLI-Verben brauchen die Anmeldung.
+        - name: olares-cli-credential
+          secret:
+            secretName: olares-cli-credential
+            optional: true

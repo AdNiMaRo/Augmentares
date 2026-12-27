@@ -93,6 +93,25 @@ const REPLACEMENTS = [
     from: "\t\tmodels.push({\n\t\t\tid,\n\t\t\tname,\n\t\t\t...contextWindow === void 0 ? {} : { contextWindow },\n\t\t\t...maxTokens === void 0 ? {} : { maxTokens }\n\t\t});",
     to: "\t\tmodels.push({\n\t\t\tid,\n\t\t\tname,\n\t\t\t...contextWindow === void 0 ? {} : { contextWindow },\n\t\t\t...maxTokens === void 0 ? {} : { maxTokens },\n\t\t\t...Array.isArray(entry?.modalities?.input) && entry.modalities.input.length > 0 ? { inputModalities: entry.modalities.input } : {}\n\t\t});",
   },
+  {
+    // WelcomeNotice ("Vorschauhinweis" / DeepSeek Harness 0.2): wird bei jedem
+    // ersten Start gezeigt, bis `welcomeNoticeVersion` im Settings-Dokument
+    // gesetzt ist. Augmentares ist keine DeepSeek-Vorschau → als
+    // acknowledged behandeln, Modal nie zeigen.
+    name: "debrand-no-welcome-notice",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-settings-models/lib/client.js",
+    from: "case`ready`:{const acknowledged=scope.value?.[WELCOME_NOTICE_ACK_FIELD]===WELCOME_NOTICE_VERSION;",
+    to: "case`ready`:{const acknowledged=true;",
+  },
+  {
+    // Rechtsklick: dsh hat kein eigenes Context-Menü (kein `contextmenu` im
+    // Bundle) → Browser-Menü im App-Kontext unterdrücken, Rechtsklick wird
+    // ignoriert statt das Browser-Menü zu zeigen.
+    name: "suppress-browser-context-menu",
+    file: "node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html",
+    from: '<script type="module" crossorigin src="./assets/index-DhwETCdw.js"></script>',
+    to: '<script>document.addEventListener("contextmenu",function(e){e.preventDefault()})</script>\n    <script type="module" crossorigin src="./assets/index-DhwETCdw.js"></script>',
+  },
 ];
 
 /**

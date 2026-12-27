@@ -39,6 +39,14 @@ RUN chown 1000:1000 /opt/augmentares
 COPY --chown=1000:1000 docker-entrypoint.sh /usr/local/bin/augmentares-entrypoint
 RUN chmod 0755 /usr/local/bin/augmentares-entrypoint
 
+# olares-cli (statisches Go-Binary, versionssynchron zu Olares 1.12.8) —
+# Runtime für die olares-*-Skills (`olares-cli skills install` im
+# Entrypoint, Verben market/cluster/router/...). Binary wird aus dem
+# Build-Kontext gestaged (vendor/olares-cli, gitignored — aus der
+# @olares/cli-NPM-Installation der Build-Maschine kopieren).
+COPY vendor/olares-cli /usr/local/bin/olares-cli
+RUN chmod 0755 /usr/local/bin/olares-cli
+
 ENV HOME=/data \
     DSH_HOME=/data/dsh-home \
     PORT=8080

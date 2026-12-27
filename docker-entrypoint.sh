@@ -66,8 +66,23 @@ fi
 node "$APP_DIR/scripts/setup-profile.mjs"
 
 # --- 3b) olares-*-Skills --------------------------------------------------------
-# Verdichtete Skills für das dsh-skill-filesystem ($DSH_HOME/skills). Idempotent.
-if [ -d "$APP_DIR/skills" ]; then
+# Bevorzugt: `olares-cli skills install` — schreibt die mit dem CLI
+# versionssynchron gelieferten Skills nach ~/.agents/skills und verlinkt sie
+# in die existierenden Agent-Verzeichnisse (~/.dsh/skills). Fallback, falls
+# das CLI im Image fehlt: gebündelte skills/ nach $DSH_HOME/skills kopieren.
+# Idempotent (skills install ersetzt jede Skill-Generation komplett).
+if command -v olares-cli >/dev/null 2>&1; then
+  mkdir -p "$HOME/.dsh/skills" "$HOME/.agents/skills"
+  if ! olares-cli skills install >/dev/null 2>&1; then
+    echo "[entrypoint] WARN: 'olares-cli skills install' fehlgeschlagen — Fallback auf gebündelte Skills" >&2
+    if [ -d "$APP_DIR/skills" ]; then
+      mkdir -p "$DSH_HOME/skills"
+      for skill_dir in "$APP_DIR"/skills/olares-*; do
+        [ -d "$skill_dir" ] && cp -r "$skill_dir" "$DSH_HOME/skills/"
+      done
+    fi
+  fi
+elif [ -d "$APP_DIR/skills" ]; then
   mkdir -p "$DSH_HOME/skills"
   for skill_dir in "$APP_DIR"/skills/olares-*; do
     [ -d "$skill_dir" ] && cp -r "$skill_dir" "$DSH_HOME/skills/"

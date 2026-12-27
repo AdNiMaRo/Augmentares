@@ -125,12 +125,17 @@ const REPLACEMENTS = [
     // Verlaufshistorie) füllt das Kontextfenster des neuen Modells schon
     // fast — maxTokens (z. B. 32768) wurde blind gesendet → 400
     // "request exceeds the context window". Vor dem Stream-Start clampen:
-    // maxTokens ≤ contextWindow − Prompt-Schätzung (chars/3, konservativ)
-    // − 1024 Reserve. Normalfälle (Prompt + maxTokens < Fenster) unverändert.
+    // maxTokens ≤ contextWindow − Prompt-Schätzung − 1024 Reserve.
+    // WICHTIG: Schätzung NICHT über JSON.stringify(context) — Base64 von
+    // Bild-Blöcken bläht sie um Größenordnungen auf und klemmte
+    // maxTokens fälschlich auf 1 (outputTokens: 1, stopReason length).
+    // Bilder zählen als Fixum (4800 Zeichen ≈ pi-ai-Estimate), Text
+    // mit chars/3.5. Normalfälle (Prompt + maxTokens < Fenster)
+    // unverändert.
     name: "pi-ai-clamp-maxtokens-to-remaining-context",
     file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
     from: "\t\t\t\tlet lastResponse;",
-    to: "\t\t\t\tconst _promptEst = Math.ceil(JSON.stringify(context).length / 3.5);\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 1024)) : _baseMax;\n\t\t\t\tlet lastResponse;",
+    to: "\t\t\t\tconst _walkEst = (v) => { if (typeof v === \"string\") return v.length / 3.5; if (Array.isArray(v)) return v.reduce((a, x) => a + _walkEst(x), 0); if (v && typeof v === \"object\") { if (v.type === \"image\" || (typeof v.data === \"string\" && v.data.length > 1000)) return 4800 / 3.5; return Object.values(v).reduce((a, x) => a + _walkEst(x), 0); } return 0; };\n\t\t\t\tconst _promptEst = Math.ceil(_walkEst(context.messages ?? context) + (typeof context.systemPrompt === \"string\" ? context.systemPrompt.length / 3.5 : 0));\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 1024)) : _baseMax;\n\t\t\t\tlet lastResponse;",
   },
   {
     name: "pi-ai-send-clamped-maxtokens",

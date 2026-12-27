@@ -5,7 +5,8 @@ node_modules
 .dsh-home
 .env
 **/dist
-chart/
+chart/*
+!chart/augmentares/Chart.yaml
 docs/
 tests/
 install.sh

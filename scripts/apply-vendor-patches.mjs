@@ -112,6 +112,32 @@ const REPLACEMENTS = [
     from: '<script type="module" crossorigin src="./assets/index-DhwETCdw.js"></script>',
     to: '<script>document.addEventListener("contextmenu",function(e){e.preventDefault()})</script>\n    <script type="module" crossorigin src="./assets/index-DhwETCdw.js"></script>',
   },
+  {
+    // maxTokens nie über dem Kontextfenster (Discovery-/Default-Werte
+    // ignorieren das Fenster sonst).
+    name: "pi-ai-clamp-maxtokens-to-context",
+    file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
+    from: "\t\tconst maxTokens = entry.maxTokens ?? base?.maxTokens ?? request.defaultMaxTokens;",
+    to: "\t\tconst maxTokens = Math.min(entry.maxTokens ?? base?.maxTokens ?? request.defaultMaxTokens, contextWindow);",
+  },
+  {
+    // Modellwechsel mitten in einer Sitzung: der Prompt (gesamte
+    // Verlaufshistorie) füllt das Kontextfenster des neuen Modells schon
+    // fast — maxTokens (z. B. 32768) wurde blind gesendet → 400
+    // "request exceeds the context window". Vor dem Stream-Start clampen:
+    // maxTokens ≤ contextWindow − Prompt-Schätzung (chars/3, konservativ)
+    // − 1024 Reserve. Normalfälle (Prompt + maxTokens < Fenster) unverändert.
+    name: "pi-ai-clamp-maxtokens-to-remaining-context",
+    file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
+    from: "\t\t\t\tlet lastResponse;",
+    to: "\t\t\t\tconst _promptEst = Math.ceil(JSON.stringify(context).length / 3.5);\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 1024)) : _baseMax;\n\t\t\t\tlet lastResponse;",
+  },
+  {
+    name: "pi-ai-send-clamped-maxtokens",
+    file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
+    from: "...options.maxTokens === void 0 ? {} : { maxTokens: options.maxTokens },",
+    to: "...effectiveMaxTokens === void 0 ? {} : { maxTokens: effectiveMaxTokens },",
+  },
 ];
 
 /**
@@ -331,6 +357,37 @@ for (const n of NEUTRALIZE) {
     }
   }
   console.log(`[vendor-patches] neutralized: ${n.name}`);
+}
+
+// Augmentares-Version in der Sidebar-Brandzeile: die hardcodierte
+// dsh-Build-Version ("0.3.0-alpha.1-<git>") bleibt als Unterversion
+// erhalten, vorangestellt wird die Chart-Version (== App-/Image-Version).
+// Dynamisch aus chart/augmentares/Chart.yaml — bei jedem Chart-Bump
+// wird die Anzeige automatisch mitgezogen (Regex normalisiert Alt- und
+// Neuform). Fehlt der Marker, bricht der Build laut ab.
+{
+  const chartYaml = readFileSync(path.join(REPO_ROOT, "chart/augmentares/Chart.yaml"), "utf8");
+  const versionMatch = chartYaml.match(/^version:\s*(\S+)\s*$/m);
+  if (!versionMatch) {
+    console.error("[vendor-patches] Chart.yaml: keine version gefunden");
+    failed = true;
+  } else {
+    const target = path.join(REPO_ROOT, "node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js");
+    const content = readFileSync(target, "utf8");
+    const desired = "function localBuildVersion(){return`" + versionMatch[1] + " (dsh 0.3.0-alpha.1-f7175e9)`+";
+    if (content.includes(desired)) {
+      console.log("[vendor-patches] bereits angewendet: sidebar-augmentares-version");
+    } else {
+      const re = /function localBuildVersion\(\)\{return`[^`]*`\+/;
+      if (!re.test(content)) {
+        console.error("[vendor-patches] MARKER FEHLT: localBuildVersion in dsh-client-ui-sidebar — Upstream hat sich bewegt?");
+        failed = true;
+      } else {
+        writeFileSync(target, content.replace(re, desired));
+        console.log(`[vendor-patches] replaced: sidebar-augmentares-version (${versionMatch[1]})`);
+      }
+    }
+  }
 }
 
 for (const r of REMOVE_ENTRIES) {

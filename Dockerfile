@@ -20,6 +20,7 @@ COPY package.json package-lock.json ./
 COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY scripts ./scripts
+COPY chart ./chart
 RUN npm ci
 
 # Quellenbaum komplett (profiles/ wird zur Laufzeit von setup-profile.mjs

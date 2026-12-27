@@ -74,8 +74,64 @@ const REPLACEMENTS = [
     absent: "DeepSeek",
     minCount: 1,
   },
+  {
+    // Modell-Discovery: nur Chat-Modelle listen. Der Router meldet je Eintrag
+    // ein `mode` (chat/rerank/embedding/image_generation/…); ohne Filter
+    // tauchten unchatbare Modelle (Embedding, TTS, Search …) im Picker auf.
+    // Einträge ohne `mode` (andere Gateways) bleiben gelistet.
+    name: "router-discovery-chat-mode-only",
+    file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
+    from: "\t\tconst id = label(key, entry?.id);\n\t\tif (id === void 0) continue;",
+    to: "\t\tconst id = label(key, entry?.id);\n\t\tif (id === void 0) continue;\n\t\tif (typeof entry?.mode === \"string\" && entry.mode.length > 0 && entry.mode !== \"chat\") continue;",
+  },
+  {
+    // Modell-Discovery: Router-Einträge tragen `modalities.input` (text/image)
+    // — ohne Mapping zeigte die GUI "unterstützt keine Bilder" bei Vision-
+    // Modellen. Als inputModalities durchreichen (discoverModels → Settings).
+    name: "router-discovery-input-modalities",
+    file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
+    from: "\t\tmodels.push({\n\t\t\tid,\n\t\t\tname,\n\t\t\t...contextWindow === void 0 ? {} : { contextWindow },\n\t\t\t...maxTokens === void 0 ? {} : { maxTokens }\n\t\t});",
+    to: "\t\tmodels.push({\n\t\t\tid,\n\t\t\tname,\n\t\t\t...contextWindow === void 0 ? {} : { contextWindow },\n\t\t\t...maxTokens === void 0 ? {} : { maxTokens },\n\t\t\t...Array.isArray(entry?.modalities?.input) && entry.modalities.input.length > 0 ? { inputModalities: entry.modalities.input } : {}\n\t\t});",
+  },
 ];
 
+/**
+ * Einträge (Plugin-Blöcke) aus einer Vendor-YAML entfernen. Die Cordis-
+ * Patch-Schicht kann Einträge nur überschreiben/einfügen, nicht löschen —
+ * daher hier die Entfernung aus `dsh-base/cordis.patch.yml` (wird bei jedem
+ * `npm install` neu ausgeliefert). Jeder Eintrag: { name, file, ids }.
+ * Ein Block = die `- id:`-Zeile + alle Folgezeilen mit größerer Einrückung.
+ * Idempotent: fehlt eine id, gilt der Patch als angewendet.
+ */
+const REMOVE_ENTRIES = [
+  {
+    name: "debrand-remove-deepseek-providers",
+    file: "node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
+    // deepseek-auth bleibt: speech/web-search-Plugins injizieren es.
+    // Entfernt werden nur die Nutzer-sichtbaren DeepSeek-Provider + Konto-UI:
+    // "DeepSeek API" (nicht löschbar), DeepSeek-Konto-Login, DeepSeek-Web-API.
+    ids: ["llm-deepseek", "llm-deepseek-account", "deepseek-account", "web-deepseek-api"],
+  },
+];
+
+/**
+ * Dateien vollständig ersetzen (Favicon: DeepSeek-Whale-SVGs → Augmentares-A).
+ * Idempotent: Inhalt gleich → überspringen.
+ */
+const OVERWRITE_FILES = [
+  {
+    name: "debrand-favicon",
+    file: "node_modules/@deepseek-ai/dsh-web-frontend/dist/favicon.svg",
+    content: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><rect width="50" height="50" rx="10" fill="#1a1a1a"/><text x="25" y="36" font-family="sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">A</text></svg>
+`,
+  },
+  {
+    name: "debrand-favicon-dark",
+    file: "node_modules/@deepseek-ai/dsh-web-frontend/dist/favicon-dark.svg",
+    content: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><rect width="50" height="50" rx="10" fill="#f5f5f5"/><text x="25" y="36" font-family="sans-serif" font-size="32" font-weight="700" fill="#1a1a1a" text-anchor="middle">A</text></svg>
+`,
+  },
+];
 /**
  * Neutralisiert die Funktion `fnName` in `file` auf `{}` (Body-Replace per
  * Klammer-Zählung). Marker: Funktionsdefinition muss genau einmal vorkommen.
@@ -176,7 +232,9 @@ for (const r of REPLACEMENTS) {
     continue;
   }
   const count = content.split(r.from).length - 1;
-  if (count === 0 && content.includes(r.to)) {
+  // Idempotenz zuerst: `to` ⊃ `from` ist möglich (Einfüge-Patches) — dann
+  // matcht `from` auch nach dem Anwenden noch einmal.
+  if (content.includes(r.to)) {
     console.log(`[vendor-patches] bereits angewendet: ${r.name}`);
     continue;
   }
@@ -256,8 +314,60 @@ for (const n of NEUTRALIZE) {
   console.log(`[vendor-patches] neutralized: ${n.name}`);
 }
 
+for (const r of REMOVE_ENTRIES) {
+  const target = path.join(REPO_ROOT, r.file);
+  if (!existsSync(target)) {
+    console.error(`[vendor-patches] ZIEL FEHLT: ${r.file}`);
+    failed = true;
+    continue;
+  }
+  const lines = readFileSync(target, "utf8").split("\n");
+  const kept = [];
+  let removed = 0;
+  let missing = [];
+  for (const id of r.ids) missing.push(id);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(\s*)- id: (\S+)\s*$/);
+    if (m && missing.includes(m[2])) {
+      missing = missing.filter((x) => x !== m[2]);
+      removed++;
+      // Folgezeilen mit größerer Einrückung gehören zum Block (name/config).
+      const indent = m[1].length;
+      while (i + 1 < lines.length && lines[i + 1].trim() !== "" && (lines[i + 1].match(/^\s*/)[0].length > indent)) i++;
+      continue;
+    }
+    kept.push(lines[i]);
+  }
+  if (missing.length === r.ids.length) {
+    console.log(`[vendor-patches] bereits angewendet: ${r.name}`);
+    continue;
+  }
+  if (missing.length > 0) {
+    console.error(`[vendor-patches] MARKER FEHLT in ${r.file} — ids ${missing.join(", ")} nicht gefunden (Upstream hat sich bewegt?)`);
+    failed = true;
+    continue;
+  }
+  writeFileSync(target, kept.join("\n"));
+  console.log(`[vendor-patches] removed (${removed} Einträge): ${r.name}`);
+}
+
+for (const o of OVERWRITE_FILES) {
+  const target = path.join(REPO_ROOT, o.file);
+  if (!existsSync(target)) {
+    console.error(`[vendor-patches] ZIEL FEHLT: ${o.file}`);
+    failed = true;
+    continue;
+  }
+  if (readFileSync(target, "utf8") === o.content) {
+    console.log(`[vendor-patches] bereits angewendet: ${o.name}`);
+    continue;
+  }
+  writeFileSync(target, o.content);
+  console.log(`[vendor-patches] overwritten: ${o.name}`);
+}
+
 if (failed) {
   console.error("[vendor-patches] FEHLER — Build stoppt hier. Patches prüfen/re-basen.");
   process.exit(1);
 }
-console.log(`[vendor-patches] ok (${PATCHES.length} Diffs, ${REPLACEMENTS.length} Replacements, ${NEUTRALIZE.length} Neutralisierungen)`);
+console.log(`[vendor-patches] ok (${PATCHES.length} Diffs, ${REPLACEMENTS.length} Replacements, ${NEUTRALIZE.length} Neutralisierungen, ${REMOVE_ENTRIES.length} Entry-Removals, ${OVERWRITE_FILES.length} Overwrites)`);

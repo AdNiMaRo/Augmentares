@@ -492,6 +492,17 @@ fi
 node scripts/setup-profile.mjs || die "setup-profile.mjs fehlgeschlagen (Ausgabe oben)."
 log_install dir "$DSH_HOME_DIR/profiles/augmentares" "dsh-Profil (headless)"
 log_install dir "$DSH_HOME_DIR/profiles/augmentares-web" "dsh-Profil (Web-GUI)"
+
+# olares-*-Skills (verdichtet) für das dsh-skill-filesystem nach $DSH_HOME/skills/.
+if [[ -d "$REPO_DIR/skills" ]]; then
+  mkdir -p "$DSH_HOME_DIR/skills" 2>/dev/null || warn "\$DSH_HOME/skills nicht anlegbar — olares-Skills übersprungen."
+  for skill_dir in "$REPO_DIR"/skills/olares-*; do
+    [[ -d "$skill_dir" ]] || continue
+    cp -r "$skill_dir" "$DSH_HOME_DIR/skills/" 2>/dev/null \
+      && log_install dir "$DSH_HOME_DIR/skills/$(basename "$skill_dir")" "olares-Skill" \
+      || warn "Skill $(basename "$skill_dir") konnte nicht kopiert werden."
+  done
+fi
 if [[ -f "$REPO_DIR/uninstall.sh" ]]; then
   cp "$REPO_DIR/uninstall.sh" "$DSH_HOME_DIR/uninstall.sh" && chmod +x "$DSH_HOME_DIR/uninstall.sh" \
     || warn "uninstall.sh konnte nach $DSH_HOME_DIR nicht kopiert werden — im Repo-Root liegt sie ohnehin."

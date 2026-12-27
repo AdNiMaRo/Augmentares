@@ -60,3 +60,12 @@
       config:
         exposeAsSkills: true
         enableSearchTool: true
+
+# Augmentares Router-Verdrahtung: Router-Tools (Katalog, Media, Speech, Voice).
+# Lokales Workspace-Paket (@augmentares/router → packages/router), Env-gesteuert.
+- insert:
+    - id: augmentares-router
+      name: '@augmentares/router'
+      config:
+        enabled: true
+        outDir: outputs

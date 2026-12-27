@@ -10,13 +10,15 @@
     "packages/skills",
     "packages/prompts",
     "packages/dsh-memory",
-    "packages/reflection"
+    "packages/reflection",
+    "packages/router"
   ],
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/skills/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/router/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/skills/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit && tsc -p packages/router/tsconfig.json --noEmit",
     "test:installer": "bash tests/installer-test.sh",
     "test:setup-profile": "node --test tests/setup-profile.test.mjs",
+    "test:router": "npm run build --silent && node --test tests/router.test.mjs",
     "postinstall": "node scripts/apply-vendor-patches.mjs"
   },
   "devDependencies": {

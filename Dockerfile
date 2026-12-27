@@ -23,8 +23,9 @@ COPY scripts ./scripts
 RUN npm ci
 
 # Quellenbaum komplett (profiles/ wird zur Laufzeit von setup-profile.mjs
-# gebraucht) + Build.
+# gebraucht; skills/ vom Entrypoint nach $DSH_HOME/skills) + Build.
 COPY profiles ./profiles
+COPY skills ./skills
 RUN npm run build
 
 # ---- Runtime-Stage -------------------------------------------------------------

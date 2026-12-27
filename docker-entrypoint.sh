@@ -65,6 +65,15 @@ fi
 # der @augmentares/dsh-memory-Symlink gesetzt (Self-Healing bei Upgrades).
 node "$APP_DIR/scripts/setup-profile.mjs"
 
+# --- 3b) olares-*-Skills --------------------------------------------------------
+# Verdichtete Skills für das dsh-skill-filesystem ($DSH_HOME/skills). Idempotent.
+if [ -d "$APP_DIR/skills" ]; then
+  mkdir -p "$DSH_HOME/skills"
+  for skill_dir in "$APP_DIR"/skills/olares-*; do
+    [ -d "$skill_dir" ] && cp -r "$skill_dir" "$DSH_HOME/skills/"
+  done
+fi
+
 # --- 4) Bind-Adresse -----------------------------------------------------------
 # dsh-web lehnt Wildcard-Hosts ab; die konkrete Pod-IP genügt (Service routet
 # darauf, der Trust-Fence akzeptiert Loopback + Trusted-Hosts).

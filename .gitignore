@@ -30,3 +30,4 @@ dist/
 # Neutralino Desktop (generiert)
 desktop/resources/js/neutralino.js
 desktop/bin/
+.ssh-agent/

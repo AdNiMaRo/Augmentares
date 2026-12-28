@@ -102,6 +102,14 @@ elif [ -d "$APP_DIR/skills" ]; then
   done
 fi
 
+# Guardrail-Skill immer zuletzt kopieren: `skills install` ersetzt die
+# Skill-Generation komplett, ein gebündelter Skill würde sonst gelöscht.
+# Verhindert Blind-Installs ohne Credential und HF-Fehldeutungen.
+if [ -d "$APP_DIR/skills/augmentares-guardrails" ]; then
+  mkdir -p "$DSH_HOME/skills"
+  cp -r "$APP_DIR/skills/augmentares-guardrails" "$DSH_HOME/skills/"
+fi
+
 # --- 4) Bind-Adresse -----------------------------------------------------------
 # dsh-web lehnt Wildcard-Hosts ab; die konkrete Pod-IP genügt (Service routet
 # darauf, der Trust-Fence akzeptiert Loopback + Trusted-Hosts).

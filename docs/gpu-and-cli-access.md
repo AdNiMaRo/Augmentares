@@ -79,3 +79,30 @@ oder eine explizite Owner-Entscheidung, das Secret auch für
 Augmentares zu provisionieren (mit den oben genannten Risiken).
 Bis dahin: kein Workaround (kein Login, kein Token-Sharing aus
 dem Lares-Namespace — das wäre Credential-Diebstahl).
+
+## App-Sichtbarkeit & Egress (verifiziert 2026-12-28)
+
+**Augmentares sieht keine anderen Apps** — nicht aus einem
+Konfigurationsfehler, sondern weil `market list --mine` (und
+`dashboard overview`) ohne Profil mit `auth_no_profile` fehlschlagen.
+Es gibt keinen alternativen Weg: der Pod hat keinen automounteten
+K8s-Service-Account-Token (`/var/run/secrets/kubernetes.io/
+serviceaccount/` enthält nur `ca.crt`), also auch keine K8s-API.
+Solange das so ist, installiert ein Agent blind — z. B. ComfyUI,
+obwohl es bereits läuft. Gegenmaßnahme (0.1.15):
+`skills/augmentares-guardrails/SKILL.md` wird vom Entrypoint nach
+jeder Skill-Installation kopiert und verbietet Installs bei
+`auth_no_profile` (stattdessen Meldung an den Nutzer, Install über
+Lares/Market). Augmentares läuft parallel zu Lares; ein
+Credential-Sharing ist nicht vorgesehen.
+
+**HuggingFace ist nicht gesperrt.** Aus dem Pod gemessen:
+`huggingface.co`, `huggingface.co/api/models/<repo>` und echte
+`resolve/main/<datei>`-Downloads liefern HTTP 200 (z. B.
+`Wan-AI/Wan2.1-T2V-14B-Diffusers/model_index.json`, 400 B). Ein
+401 bedeutet ein *gated* Repository (HF-Token/Lizenz nötig) oder
+einen falschen Endpunkt — keine Proxy-Sperre. Der Guardrail-Skill
+verlangt vor jeder „HF gesperrt"-Aussage eine Probe mit `curl`.
+ModelScope ist nur für gated/fehlende Repos die Alternative.
+Modellgewichte gehören ohnehin in den Router, nicht in den
+Container.

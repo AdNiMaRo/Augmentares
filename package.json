@@ -19,7 +19,8 @@
     "test:installer": "bash tests/installer-test.sh",
     "test:setup-profile": "node --test tests/setup-profile.test.mjs",
     "test:router": "npm run build --silent && node --test tests/router.test.mjs",
-    "postinstall": "node scripts/apply-vendor-patches.mjs"
+    "postinstall": "node scripts/apply-vendor-patches.mjs",
+    "test:vendor-patches": "node --test tests/vendor-patches.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

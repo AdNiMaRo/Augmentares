@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Augmentares-MIT-Resale-1.0
 // Marker-basierte Vendor-Patches für gepinnte npm-Dependencies (D2).
+// Incidents, Ursachen und Regressionstests: docs/vendor-patches.md
+// (npm run test:vendor-patches).
 //
 // Mechanismus (Musteridee aus Lares, eigenständige Implementierung):
 // Jeder Eintrag deklariert { name, file, marker, patch }.

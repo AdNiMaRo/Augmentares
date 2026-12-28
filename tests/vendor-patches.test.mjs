@@ -103,6 +103,43 @@ test('Modellwechsel: lange Text-Historie wird auf Rest-Fenster geklemmt', () => 
   assert.ok(effective <= 32_730, `maxTokens ${effective} überschreitet das Server-Limit 32.730`);
 });
 
+test('Regression 0.1.16: Tool-Schemas zählen in die Prompt-Schätzung', () => {
+  // piContext() legt die projizierten Werkzeuge INS den Kontext
+  // ({ systemPrompt, messages, tools }). Wird context.tools nicht
+  // mitgewalkt, fehlt die Deklaration aller Werkzeuge in der
+  // Schätzung: Live-Report schätzte 105040, der Server zählte
+  // 108345 → 400 "request exceeds the context window" trotz Clamp
+  // (Lücke 3305 Tokens ≈ 10k Zeichen Werkzeug-Schemas).
+  const toolSchema = Array.from({ length: 24 }, (_, i) => ({
+    name: `tool_${i}`,
+    description: 'd'.repeat(400),
+    parameters: { type: 'object', properties: { a: { type: 'string', description: 'p'.repeat(200) } } },
+  }));
+  // 300k Zeichen Text (~100k Tokens bei 3 Zeichen/Token) + 13,3k
+  // Zeichen Werkzeug-Schemas (~4,4k Tokens) → Fenster muss BEIDES
+  // sehen: ohne Toolschätzung bliebe ~4,4k Token ungebucht.
+  const context = {
+    ...textContext(300_000),
+    tools: toolSchema,
+  };
+  const withTools = clamp(context, { maxTokens: 32_768 }, { contextWindow: 131_072, maxTokens: 32_768 });
+  const withoutTools = clamp(textContext(300_000), { maxTokens: 32_768 }, { contextWindow: 131_072, maxTokens: 32_768 });
+  assert.ok(withTools < withoutTools, `context.tools wurde nicht gezählt (mit ${withTools}, ohne ${withoutTools})`);
+  assert.ok(withTools > 0, 'maxTokens darf nicht 0/negativ sein');
+  // Server-Limit im Szenario: 131072 − 108345 − Reserve.
+  const effective = clamp(textContext(325_035), { maxTokens: 32_768 }, { contextWindow: 131_072, maxTokens: 32_768 });
+  assert.ok(325_035 / 3 + effective + 2048 <= 131_072, `prompt+max+Reserve sprengen das Fenster (effective ${effective})`);
+});
+
+test('Diagnostics: Clamp meldet est/base/effective nur beim Eingriff', () => {
+  const src = readFileSync(PI_AI, 'utf8');
+  assert.ok(
+    src.includes('if (effectiveMaxTokens !== _baseMax) console.error(`[augmentares/prompt-clamp]'),
+    'Clamp-Diagnostic fehlt',
+  );
+  assert.ok(src.includes('+ _walkEst(context.tools ?? [])'), 'Tool-Schätzung fehlt im Clamp-Block');
+});
+
 test('Normalfall: kurze Sitzung bleibt unklemmt', () => {
   const effective = clamp(textContext(20_000), { maxTokens: 32_768 }, { contextWindow: 131_072, maxTokens: 32_768 });
   assert.equal(effective, 32_768);

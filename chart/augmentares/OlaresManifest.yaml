@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.16
+  version: 0.1.17
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.16"
+  versionName: "0.1.17"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,11 +33,15 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.16**
+    **Augmentares 0.1.17**
 
-    - Rest-Kontext-Clamp konservativer kalibriert: 3 Zeichen/Token
-      statt 3,5, Reserve 2048 — Modellwechsel bei fast vollem
-      Kontextfenster liefern keine 400-Fehler mehr.
+    - Rest-Kontext-Clamp zählt jetzt auch die Werkzeug-Schemas:
+      pi-ai legt die Tools in denselben Kontext wie Verlauf und
+      System-Prompt; fehlten sie in der Schätzung, blieb bei fast
+      vollem Fenster ein Restfehler (400 "request exceeds the
+      context window").
+    - Der Clamp schreibt beim Eingriff est/base/effective ins Pod-
+      Log, damit ein nächster Report messbar statt geratet wird.
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

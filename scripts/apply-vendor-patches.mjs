@@ -133,18 +133,30 @@ const REPLACEMENTS = [
     // maxTokens fälschlich auf 1 (outputTokens: 1, stopReason length).
     // Bilder zählen als Fixum (4800 Zeichen ≈ pi-ai-Estimate), Text
     // mit chars/3. Normalfälle (Prompt + maxTokens < Fenster)
-    // unverändert. Konservativ kalibriert: der erste Live-Test
-    // (400 "request exceeds the context window", prompt 107718 +
-    // maxTokens 32768) lieferte mit chars/3.5 eine Estimate von
-    // 106064 — der Server zählt ~3 Zeichen/Token. 371224/3 = 123741,
-    // Reserve 2048 → effectiveMaxTokens = 131072−123741−2048 = 5283;
-    // Summe 113001 < 131072. chars/2.5 (4800-Bild-Fixum) wurde
-    // verworfen: die Bild-Annahme war zu hoch angesetzt, 4800/3 =
-    // 1600 ist das pi-ai-Zahlen.
+    // unverändert.
+    //
+    // Kalibrierung (zwei Live-Reports):
+    //  1. chars/3.5 → chars/3: der Server zählt ~3 Zeichen/Token,
+    //     nicht 3,5 (prompt 107718 + maxTokens 32768 → 400).
+    //  2. Tool-Schemas mitzählen: piContext() (lib/index.js:1345) legt
+    //     die Tools INS den Kontext — { systemPrompt, messages, tools }.
+    //     Wer nur messages + systemPrompt walkt, übersieht die
+    //     Deklarationen aller Werkzeuge (bash/read/edit/browser/
+    //     memory/…) und rechnet systematisch zu little heraus: Report
+    //     0.1.16 schätzte 105040, der Server zählte 108345 (−3305
+    //     Tokens ≈ 10k Zeichen Werkzeug-Schemas) → 400 trotz Clamp.
+    //     context.tools ist der richtige Ort (nicht options.tools):
+    //     piContext liefert bereits die projizierte Form { name,
+    //     description, parameters } ohne Defer-Marker.
+    //     ASCII-JSON tokenisiert dichter als /3 → die Toolschätzung
+    //     ist leicht zu hoch, was in die sichere Richtung geht.
+    // Diagnostics: sobald der Clamp greift, est/base/effective ins
+    // Pod-Log schreiben — der nächste Report liefert die Zahlen statt
+    // einer Ratelei.
     name: "pi-ai-clamp-maxtokens-to-remaining-context",
     file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
     from: "\t\t\t\tlet lastResponse;",
-    to: "\t\t\t\tconst _walkEst = (v) => { if (typeof v === \"string\") return v.length / 3; if (Array.isArray(v)) return v.reduce((a, x) => a + _walkEst(x), 0); if (v && typeof v === \"object\") { if (v.type === \"image\" || (typeof v.data === \"string\" && v.data.length > 1000)) return 4800 / 3; return Object.values(v).reduce((a, x) => a + _walkEst(x), 0); } return 0; };\n\t\t\t\tconst _promptEst = Math.ceil(_walkEst(context.messages ?? context) + (typeof context.systemPrompt === \"string\" ? context.systemPrompt.length / 3 : 0));\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 2048)) : _baseMax;\n\t\t\t\tlet lastResponse;",
+    to: "\t\t\t\tconst _walkEst = (v) => { if (typeof v === \"string\") return v.length / 3; if (Array.isArray(v)) return v.reduce((a, x) => a + _walkEst(x), 0); if (v && typeof v === \"object\") { if (v.type === \"image\" || (typeof v.data === \"string\" && v.data.length > 1000)) return 4800 / 3; return Object.values(v).reduce((a, x) => a + _walkEst(x), 0); } return 0; };\n\t\t\t\tconst _promptEst = Math.ceil(_walkEst(context.messages ?? context) + (typeof context.systemPrompt === \"string\" ? context.systemPrompt.length / 3 : 0) + _walkEst(context.tools ?? []));\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 2048)) : _baseMax;\n\t\t\t\tif (effectiveMaxTokens !== _baseMax) console.error(`[augmentares/prompt-clamp] est=${_promptEst} base=${_baseMax} window=${model.contextWindow} effective=${effectiveMaxTokens}`);\n\t\t\t\tlet lastResponse;",
   },
   {
     name: "pi-ai-send-clamped-maxtokens",

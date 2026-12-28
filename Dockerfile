@@ -1,8 +1,15 @@
 # syntax=docker/dockerfile:1
 # Augmentares — Olares-App-Image.
 #
-# Build:   docker buildx build --platform linux/amd64 \
-#            -t ghcr.io/adnimaroma/augmentares:0.1.0 --push .
+# Build:   docker build --network host --platform linux/amd64 \
+#            -t ghcr.io/adnimaro/augmentares:0.1.0 .
+#          && docker push ghcr.io/adnimaro/augmentares:0.1.0
+#
+# Netz:    Der Bridge-Netzwerk-Pfad der Build-Maschine bricht TLS zu
+#          registry.npmjs.org ab (npm ci → ECONNRESET, reproduzierbar mit
+#          `docker run --rm node:24-bookworm-slim` gegen denselben Host;
+#          dasselbe Image mit --network host geht). Builds brauchen
+#          deshalb --network host.
 # Runtime: Entry-Point seedet .env + Profil, löst das Modell auf, startet
 #          dsh-web auf der Pod-IP (Service-Port 8080).
 #

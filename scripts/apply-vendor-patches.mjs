@@ -132,12 +132,19 @@ const REPLACEMENTS = [
     // Bild-Blöcken bläht sie um Größenordnungen auf und klemmte
     // maxTokens fälschlich auf 1 (outputTokens: 1, stopReason length).
     // Bilder zählen als Fixum (4800 Zeichen ≈ pi-ai-Estimate), Text
-    // mit chars/3.5. Normalfälle (Prompt + maxTokens < Fenster)
-    // unverändert.
+    // mit chars/3. Normalfälle (Prompt + maxTokens < Fenster)
+    // unverändert. Konservativ kalibriert: der erste Live-Test
+    // (400 "request exceeds the context window", prompt 107718 +
+    // maxTokens 32768) lieferte mit chars/3.5 eine Estimate von
+    // 106064 — der Server zählt ~3 Zeichen/Token. 371224/3 = 123741,
+    // Reserve 2048 → effectiveMaxTokens = 131072−123741−2048 = 5283;
+    // Summe 113001 < 131072. chars/2.5 (4800-Bild-Fixum) wurde
+    // verworfen: die Bild-Annahme war zu hoch angesetzt, 4800/3 =
+    // 1600 ist das pi-ai-Zahlen.
     name: "pi-ai-clamp-maxtokens-to-remaining-context",
     file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
     from: "\t\t\t\tlet lastResponse;",
-    to: "\t\t\t\tconst _walkEst = (v) => { if (typeof v === \"string\") return v.length / 3.5; if (Array.isArray(v)) return v.reduce((a, x) => a + _walkEst(x), 0); if (v && typeof v === \"object\") { if (v.type === \"image\" || (typeof v.data === \"string\" && v.data.length > 1000)) return 4800 / 3.5; return Object.values(v).reduce((a, x) => a + _walkEst(x), 0); } return 0; };\n\t\t\t\tconst _promptEst = Math.ceil(_walkEst(context.messages ?? context) + (typeof context.systemPrompt === \"string\" ? context.systemPrompt.length / 3.5 : 0));\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 1024)) : _baseMax;\n\t\t\t\tlet lastResponse;",
+    to: "\t\t\t\tconst _walkEst = (v) => { if (typeof v === \"string\") return v.length / 3; if (Array.isArray(v)) return v.reduce((a, x) => a + _walkEst(x), 0); if (v && typeof v === \"object\") { if (v.type === \"image\" || (typeof v.data === \"string\" && v.data.length > 1000)) return 4800 / 3; return Object.values(v).reduce((a, x) => a + _walkEst(x), 0); } return 0; };\n\t\t\t\tconst _promptEst = Math.ceil(_walkEst(context.messages ?? context) + (typeof context.systemPrompt === \"string\" ? context.systemPrompt.length / 3 : 0));\n\t\t\t\tconst _baseMax = options.maxTokens ?? model.maxTokens;\n\t\t\t\tconst effectiveMaxTokens = _baseMax !== void 0 && model.contextWindow !== void 0 ? Math.max(1, Math.min(_baseMax, model.contextWindow - _promptEst - 2048)) : _baseMax;\n\t\t\t\tlet lastResponse;",
   },
   {
     name: "pi-ai-send-clamped-maxtokens",

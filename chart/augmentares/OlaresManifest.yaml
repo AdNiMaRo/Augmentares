@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.15
+  version: 0.1.16
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.15"
+  versionName: "0.1.16"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,10 +33,11 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.15**
+    **Augmentares 0.1.16**
 
-    - Image-Owner korrigiert: ghcr.io/adnimaro (lowercase von AdNiMaRo).
-    - Erstes Release als Olares-App (Web-Surface, Router-Anbindung).
+    - Rest-Kontext-Clamp konservativer kalibriert: 3 Zeichen/Token
+      statt 3,5, Reserve 2048 — Modellwechsel bei fast vollem
+      Kontextfenster liefern keine 400-Fehler mehr.
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

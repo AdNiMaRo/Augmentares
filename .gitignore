@@ -33,3 +33,4 @@ desktop/bin/
 .ssh-agent/
 vendor/olares-cli
 vendor/curl
+vendor/cacert.pem

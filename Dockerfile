@@ -38,11 +38,15 @@ WORKDIR /opt/augmentares
 # Der Build-Container hat kein Netz (apt scheitert), daher wird ein
 # statisch kompiliertes curl 8.24.0 aus dem Build-Kontext gestaged
 # (vendor/curl, gitignored — auf der Build-Maschine aus der Quelle
-# bauen: ./configure --disable-shared --enable-static --with-ssl
+# bauen: CFLAGS="-std=gnu11" LDFLAGS="-static" ./configure
+# --disable-shared --enable-static --with-ssl=<statisches openssl>
 # --with-zlib --disable-ldap --without-brotli --without-zstd
-# --without-libpsl --disable-http2 --disable-manual --disable-verbose).
-# TLS-Zertifikate: ca-certificates ist im node-Image bereits enthalten.
+# --without-libpsl --disable-http2 --disable-manual --disable-verbose;
+# -std=gnu11 vermeidet __isoc23_*-Symbole, die glibc 2.38 brauchen).
+# Das node-Image enthält KEIN CA-Bundle (/etc/ssl/certs/ leer) —
+# cacert.pem von curl.se wird mitgestaged (vendor/cacert.pem).
 COPY vendor/curl /usr/local/bin/curl
+COPY vendor/cacert.pem /etc/ssl/certs/ca-certificates.crt
 RUN chmod 0755 /usr/local/bin/curl
 
 COPY --from=build --chown=1000:1000 /opt/augmentares /opt/augmentares

@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.17
+  version: 0.1.18
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.17"
+  versionName: "0.1.18"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,15 +33,18 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.17**
+    **Augmentares 0.1.18**
 
-    - Rest-Kontext-Clamp zählt jetzt auch die Werkzeug-Schemas:
-      pi-ai legt die Tools in denselben Kontext wie Verlauf und
-      System-Prompt; fehlten sie in der Schätzung, blieb bei fast
-      vollem Fenster ein Restfehler (400 "request exceeds the
-      context window").
-    - Der Clamp schreibt beim Eingriff est/base/effective ins Pod-
-      Log, damit ein nächster Report messbar statt geratet wird.
+    - Echtes Kontextfenster deklariert: das Profil setzt
+      defaultContextWindow (Default 131072, per .env überschreibbar)
+      statt den pi-ai-Default 1000000 zu erben. Damit greift der
+      Rest-Kontext-Clamp endlich — er clampte bisher nie, weil
+      1000000 − Prompt immer über dem gesendeten max_tokens lag —
+      und compaction-basic rechnet nicht länger gegen eine erfundene
+      Million. Beendigt den 400 "prompt + max tokens exceeds the
+      context window" bei langen Sitzungen.
+    - Sidebar-Version liest die Chart-Version (0.1.18 sichtbar in der
+      Web-GUI).
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

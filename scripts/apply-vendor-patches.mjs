@@ -153,6 +153,16 @@ const REPLACEMENTS = [
     // Diagnostics: sobald der Clamp greift, est/base/effective ins
     // Pod-Log schreiben — der nächste Report liefert die Zahlen statt
     // einer Ratelei.
+    //
+    //  3. Report 0.1.17: identische maxTokens (23984) bei wachsendem
+    //     Prompt, kein einziger Diagnostic-Report → der Clamp hatte nie
+    //     eingegriffen, weil model.contextWindow der pi-ai-Default
+    //     DEFAULT_CONTEXT_WINDOW = 1e6 war (resolveEntry, lib/index.js:736).
+    //     1000000 − 108621 − 2048 > 23984 → keine Reduktion. Der Fix
+    //     liegt nicht hier, sondern im Profil: defaultContextWindow muss
+    //     das echte Fenster des Backends deklarieren (0.1.18), sonst
+    //     clamped dieser Clamp gegen eine Million — und compaction-basic
+    //     rechnet gegen dieselbe erfundene Zahl.
     name: "pi-ai-clamp-maxtokens-to-remaining-context",
     file: "node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js",
     from: "\t\t\t\tlet lastResponse;",

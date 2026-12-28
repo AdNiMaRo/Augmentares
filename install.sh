@@ -358,6 +358,10 @@ AUGMENTARES_LLM_API_KEY=
 # Olares-Username für den x-bfl-user-Header am Router-Edge
 # (ohne ihn leitet der Router auf die Auth-Seite um -> 400)
 AUGMENTARES_BFL_USER=
+# Echtes Kontextfenster des Backends (Default: 131072). Bleibt es beim
+# pi-ai-Default 1000000, greift der max-token-Clamp nie und der Router
+# antwortet 400 "prompt + max tokens exceeds the context window".
+# AUGMENTARES_LLM_CONTEXT_WINDOW=131072
 EOENV
 fi
 env_get() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2-; }

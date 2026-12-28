@@ -100,6 +100,47 @@ test('fehlende BASE_URL bricht laut ab', (t) => {
   }
 });
 
+// Regression 0.1.17 → 0.1.18: Der pi-ai-Adapter fällt ohne deklariertes
+// Fenster auf DEFAULT_CONTEXT_WINDOW = 1e6 zurück. Damit clamped der
+// max-token-Schutz nie und compaction-basic rechnet gegen eine Million —
+// Symptom war der Router-400 "prompt (108621) + max tokens (23984)
+// exceeds the context (131072)".
+test('rendert defaultContextWindow (Default 131072)', () => {
+  const { home, res } = runSetup({ AUGMENTARES_LLM_CONTEXT_WINDOW: undefined });
+  try {
+    assert.equal(res.status, 0, res.stderr);
+    for (const profile of ['augmentares', 'augmentares-web']) {
+      const patch = readFileSync(join(home, 'profiles', profile, 'cordis.patch.yml'), 'utf8');
+      assert.match(patch, /^\s+defaultContextWindow: 131072$/m, `${profile}: Fenster fehlt oder nicht gerendert`);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AUGMENTARES_LLM_CONTEXT_WINDOW überschreibt das Default-Fenster', () => {
+  const { home, res } = runSetup({ AUGMENTARES_LLM_CONTEXT_WINDOW: '262144' });
+  try {
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(renderedWebPatch(home), /defaultContextWindow: 262144$/m);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('nicht-ganzzahliges CONTEXT_WINDOW bricht laut ab', (t) => {
+  const { home, res } = runSetup({ AUGMENTARES_LLM_CONTEXT_WINDOW: '131k' });
+  try {
+    if (res.status === 0) {
+      t.skip('Repo-.env liefert AUGMENTARES_LLM_CONTEXT_WINDOW — Negativtest nicht anwendbar');
+      return;
+    }
+    assert.match(res.stderr, /AUGMENTARES_LLM_CONTEXT_WINDOW/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 // Statischer Guard: Das .env-Gerüst in install.sh muss die Variablen
 // enthalten, ohne die der Router-Edge extern 303/400 liefert
 // (BFL_USER-Header + sk-*-Key statt Platzhalter).
@@ -107,4 +148,5 @@ test('install.sh scaffoldet BFL_USER und dokumentiert den sk-*-Key', () => {
   const install = readFileSync(join(REPO, 'install.sh'), 'utf8');
   assert.match(install, /^AUGMENTARES_BFL_USER=$/m, 'BFL_USER fehlt im .env-Gerüst');
   assert.match(install, /sk-\*|sk-…/, 'API-KEY-Hinweis ohne sk-*-Key fehlt');
+  assert.match(install, /AUGMENTARES_LLM_CONTEXT_WINDOW/, 'Kontextfenster fehlt im .env-Gerüst von install.sh');
 });

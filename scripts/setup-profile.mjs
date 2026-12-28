@@ -77,7 +77,15 @@ for (const { name, template } of PROFILES) {
     __AUGMENTARES_LLM_MODEL__: pick('AUGMENTARES_LLM_MODEL', 'default-chat'),
     __AUGMENTARES_OLARES_APP_ID__: pick('AUGMENTARES_OLARES_APP_ID', 'augmentares'),
     __AUGMENTARES_BFL_USER__: pick('AUGMENTARES_BFL_USER', ''),
+    // Echtes Kontextfenster des Backends. Der pi-ai-Adapter sonst auf
+    // DEFAULT_CONTEXT_WINDOW = 1e6 → Clamp greift nie und compaction-basic
+    // rechnet gegen eine Million. 131072 = Fenster von Qwen3-32B-Klasse,
+    // das der Router-Backend (vLLM) für das Chat-Modell meldet.
+    __AUGMENTARES_LLM_CONTEXT_WINDOW__: pick('AUGMENTARES_LLM_CONTEXT_WINDOW', '131072'),
   };
+  if (!/^\d+$/.test(values.__AUGMENTARES_LLM_CONTEXT_WINDOW__)) {
+    fail(`AUGMENTARES_LLM_CONTEXT_WINDOW muss eine positive Ganzzahl sein, ist aber: ${values.__AUGMENTARES_LLM_CONTEXT_WINDOW__}`);
+  }
   if (!values.__AUGMENTARES_LLM_BASE_URL__) {
     fail('AUGMENTARES_LLM_BASE_URL ist weder in der Umgebung noch in .env gesetzt — Patch-Layer kann nicht gerendert werden.');
   }
@@ -94,7 +102,7 @@ for (const { name, template } of PROFILES) {
   }
   if (rendered.includes('__AUGMENTARES_')) fail(`Patch-Layer ${patchSrc} enthält ungerenderte Placeholders.`);
   writeFileSync(patchDst, rendered);
-  console.log(`[setup-profile] Patch-Layer gerendert: ${patchDst} (baseURL=${values.__AUGMENTARES_LLM_BASE_URL__}, model=${values.__AUGMENTARES_LLM_MODEL__})`);
+  console.log(`[setup-profile] Patch-Layer gerendert: ${patchDst} (baseURL=${values.__AUGMENTARES_LLM_BASE_URL__}, model=${values.__AUGMENTARES_LLM_MODEL__}, contextWindow=${values.__AUGMENTARES_LLM_CONTEXT_WINDOW__})`);
 
   // Plugin-Auflösung: der cordis-Loader löst Patch-Einträge am nächsten
   // package.json-Vorfahren des Profilverzeichnisses auf (d. h. am Profil
@@ -123,6 +131,10 @@ if (!existsSync(envPath)) {
     'AUGMENTARES_LLM_API_KEY=',
     '# optional — Modell- oder Route-Name (Default: default-chat; muss in der models-Liste stehen)',
     '# AUGMENTARES_LLM_MODEL=default-chat',
+    '# optional — echtes Kontextfenster des Backends (Default: 131072). Ohne',
+    '# echten Wert fällt der pi-ai-Adapter auf 1000000 zurück: der max-token-',
+    '# Clamp greift nie und der Router antwortet 400 "exceeds the context window".',
+    '# AUGMENTARES_LLM_CONTEXT_WINDOW=131072',
     '',
   ].join('\n'));
   console.log(`[setup-profile] .env-Gerüst angelegt: ${envPath} — BASE_URL + API_KEY eintragen!`);

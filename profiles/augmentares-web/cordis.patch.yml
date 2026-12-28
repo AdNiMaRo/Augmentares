@@ -53,6 +53,12 @@
         # Limits (Router default-chat: 40960). Konservativer Wert, pro Gateway
         # bei Bedarf erhöhen.
         defaultMaxTokens: 32000
+        # Echtes Fenster des Backends. Der pi-ai-Adapter fällt sonst auf den
+        # Zod-Default 1000000 zurück (dsh-llm-pi-ai: DEFAULT_CONTEXT_WINDOW) —
+        # dann clamped der Vendor-Clamp nie (1M - Prompt > Base) und compaction-
+        # basic rechnet gegen eine Million. Beides sah genau wie der Router-400
+        # aus: "prompt (108621) + max tokens (23984) exceeds 131072".
+        defaultContextWindow: __AUGMENTARES_LLM_CONTEXT_WINDOW__
 
 - id: agent-default-model
   name: '@deepseek-ai/dsh-agent-default-model'

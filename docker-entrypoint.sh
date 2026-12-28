@@ -72,6 +72,19 @@ node "$APP_DIR/scripts/setup-profile.mjs"
 # das CLI im Image fehlt: gebündelte skills/ nach $DSH_HOME/skills kopieren.
 # Idempotent (skills install ersetzt jede Skill-Generation komplett).
 if command -v olares-cli >/dev/null 2>&1; then
+  # Diagnose: Das plattformverwaltete Credential (Secret
+  # olares-cli-credential) wird nur in den lares-Namespace
+  # provisioniert — in augmentares ist die Mount leer, `profile
+  # list` antwortet []. Dann sind die CLI-Verben (dashboard/market/
+  # settings/router) nicht nutzbar (auth_no_profile) und
+  # `profile login`/`import` sind für Plattform-Profile verboten.
+  # Skills sind davon unberührt (lokal, kein Profil nötig).
+  # Siehe docs/gpu-and-cli-access.md.
+  if [ -n "${OLARES_CLI_CREDENTIALS_DIR:-}" ] && [ -f "$OLARES_CLI_CREDENTIALS_DIR/credential.json" ]; then
+    echo "[entrypoint] olares-cli: Credential vorhanden — Verben verfügbar"
+  else
+    echo "[entrypoint] INFO: kein olares-cli-Credential im Mount — CLI-Verben deaktiviert (Plattform-Limitierung, Skills lokal OK)" >&2
+  fi
   mkdir -p "$HOME/.dsh/skills" "$HOME/.agents/skills"
   if ! olares-cli skills install >/dev/null 2>&1; then
     echo "[entrypoint] WARN: 'olares-cli skills install' fehlgeschlagen — Fallback auf gebündelte Skills" >&2

@@ -33,6 +33,18 @@ RUN npm run build
 FROM node:24-bookworm-slim
 WORKDIR /opt/augmentares
 
+# bookworm-slim enthält kein curl (auch kein wget/python3/ffmpeg/git) —
+# Agents/Skills im Container erwarten es für HTTP-Checks/Downloads.
+# Der Build-Container hat kein Netz (apt scheitert), daher wird ein
+# statisch kompiliertes curl 8.24.0 aus dem Build-Kontext gestaged
+# (vendor/curl, gitignored — auf der Build-Maschine aus der Quelle
+# bauen: ./configure --disable-shared --enable-static --with-ssl
+# --with-zlib --disable-ldap --without-brotli --without-zstd
+# --without-libpsl --disable-http2 --disable-manual --disable-verbose).
+# TLS-Zertifikate: ca-certificates ist im node-Image bereits enthalten.
+COPY vendor/curl /usr/local/bin/curl
+RUN chmod 0755 /usr/local/bin/curl
+
 COPY --from=build --chown=1000:1000 /opt/augmentares /opt/augmentares
 # Legacy-Builder behält den Owner des Zielverzeichnisses (WORKDIR = root);
 # der .env-Scaffold im Entry-Point braucht aber schreibbares /opt/augmentares.

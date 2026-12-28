@@ -32,3 +32,4 @@ desktop/resources/js/neutralino.js
 desktop/bin/
 .ssh-agent/
 vendor/olares-cli
+vendor/curl

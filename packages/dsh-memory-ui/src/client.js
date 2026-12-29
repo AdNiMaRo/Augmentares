@@ -192,6 +192,9 @@ function apply(ctx){
   ctx.effect(()=>ctx.sidebarRightTabs.register({
     id:ID, kind:KIND, priority:'builtin',
     title:()=>t('tab.title'),
+    // Ohne Guide-Eintrag ist der Tab zwar registriert, aber nirgends
+    // aufrufbar: Die Tab-Leiste zeigt nur geöffnete Tabs.
+    guide:[{ id:'memory', order:20, title:()=>t('guide.title'), description:()=>t('guide.description') }],
   }),'augmentares-memory-ui: tab definition');
   ctx.effect(()=>ctx.slots.inject('sidebar.right.pane.tab',()=>ctx.slots.register({
     name:'sidebar.right.pane.tab', key:ID, locale:NS,
@@ -199,7 +202,10 @@ function apply(ctx){
   ctx.effect(()=>ctx.slots.inject('sidebar.right.pane.tab.title',()=>ctx.slots.register({
     name:'sidebar.right.pane.tab.title', key:ID,
   },MemoryGraphTitle)),'augmentares-memory-ui: graph title');
-  ctx.effect(()=>ctx.locale.register(NS,{de:{'tab.title':'Gedächtnis'},en:{'tab.title':'Memory'}},'augmentares-memory-ui: dictionaries'));
+  ctx.effect(()=>ctx.locale.register(NS,{
+    de:{'tab.title':'Gedächtnis','guide.title':'Gedächtnis-Graph','guide.description':'Memory-Einträge als rotierbaren 3D-Graphen'},
+    en:{'tab.title':'Memory','guide.title':'Memory graph','guide.description':'Memory entries as a rotatable 3D graph'},
+  },'augmentares-memory-ui: dictionaries'));
 }
 const inject=['slots','locale','sidebarRightTabs','sidebarRight','remote','remote.augmentaresMemory'];
 exports.apply=apply; exports.inject=inject; return module.exports;

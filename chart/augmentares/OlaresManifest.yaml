@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.20
+  version: 0.1.21
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.20"
+  versionName: "0.1.21"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,17 +33,18 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.20**
+    **Augmentares 0.1.21**
 
-    - Gedächtnis-Graph in der rechten Sidebar: 3D-Punktwolke
-      (rotieren, zoomen), ein Punkt pro Memory-Eintrag, Typ-Filter
-      mit Farben und Symbolen. Klick lädt den Eintrag lazy,
-      „Alles laden" holt alle Bodies, „Minimaler Index" setzt
-      zurück. Doppelklick öffnet den Eintrag als .md im neuen
-      Tab; SVG-Export und Index-Ansicht inklusive.
-    - Sessions in der linken Sidebar in andere Arbeitsbereiche
-      verschieben: Kopie per Fork mit neuem cwd im Ziel-Workspace,
-      danach Archivierung der Quelle.
+    - Retry-Button nach Fehlern: nach einem fehlgeschlagenen
+      Turn (z. B. LLM nicht erreichbar) bleibt der Send-Button
+      nicht mehr ausgegraut, solange ein Resend möglich ist.
+      Er zeigt jetzt ein Kreispfeil-„Erneut versuchen"-Symbol
+      statt des Pfeil-nach-oben. Nicht klassifizierbare
+      Fehler (PI_AI_ERROR, UNKNOWN) und MALFORMED_RESPONSE /
+      QUOTA sind jetzt ebenfalls retrybar.
+    - Neuerungen aus 0.1.20: 3D-Gedächtnis-Graph in der
+      rechten Sidebar und Sessions zwischen Arbeitsbereichen
+      verschieben (linke Sidebar).
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

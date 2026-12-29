@@ -174,6 +174,48 @@ const REPLACEMENTS = [
     from: "...options.maxTokens === void 0 ? {} : { maxTokens: options.maxTokens },",
     to: "...effectiveMaxTokens === void 0 ? {} : { maxTokens: effectiveMaxTokens },",
   },
+  {
+    // Retry-Button nach Fehlern: `classifyPiAiError` fällt bei nicht
+    // klassifizierbaren Fehlern (z. B. Gateway-/Fetch-Fehler ohne Status)
+    // auf PI_AI_ERROR zurück, und nicht-LlmError-Fehler werden UNKNOWN.
+    // Beide fehlten in CONTINUABLE_FAILURES → der Composer blieb nach
+    // einem Turn-Fehler ausgegraut, bis Text eingegeben wurde, statt
+    // den Resend-Button zu zeigen. Manuelles Resenden ist sicher
+    // (nur per Klick); CONTEXT_WINDOW_EXCEEDED bleibt bewusst draußen,
+    // weil ein Resend dort ohne Kompaktion erneut scheitern würde.
+    name: "continuation-retry-pi-ai-error-unknown",
+    file: "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js",
+    from: '\t"INVALID_TOOL_ARGUMENTS"\n]);',
+    to: '\t"INVALID_TOOL_ARGUMENTS",\n\t"PI_AI_ERROR",\n\t"UNKNOWN",\n\t"MALFORMED_RESPONSE",\n\t"QUOTA"\n]);',
+  },
+  {
+    // Gleiche Erweiterung für die unverpackte Kopie unter lib/types/.
+    name: "continuation-retry-pi-ai-error-unknown-types",
+    file: "node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/continuation.js",
+    from: "'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'EMPTY_RESPONSE', 'STREAM_CLOSED', 'INVALID_TOOL_ARGUMENTS',",
+    to: "'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'EMPTY_RESPONSE', 'STREAM_CLOSED', 'INVALID_TOOL_ARGUMENTS', 'PI_AI_ERROR', 'UNKNOWN', 'MALFORMED_RESPONSE', 'QUOTA',",
+  },
+  {
+    // Retry-Button: statt Dreieck-„Continue"-Icon ein Kreispfeil-„Nochmal"-
+    // Symbol (zwei Bögen mit Pfeilspitzen im Uhrzeigersinn).
+    name: "composer-retry-icon-circular-arrows",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+    from: "primaryRetries?(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconTriangleRightFillRegular,{size:16,className:InputBar_module_css_default.continueIcon})",
+    to: "primaryRetries?(0,react_jsx_runtime.jsxs)(`svg`,{viewBox:`0 0 16 16`,width:`16`,height:`16`,\"aria-hidden\":true,children:[(0,react_jsx_runtime.jsx)(`path`,{d:`M13.9 5.3A5.5 5.5 0 0 0 6 3.2`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.6`,strokeLinecap:`round`}),(0,react_jsx_runtime.jsx)(`path`,{d:`M13.9 2.3v3h-3`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.6`,strokeLinecap:`round`,strokeLinejoin:`round`}),(0,react_jsx_runtime.jsx)(`path`,{d:`M2.1 10.7A5.5 5.5 0 0 0 10 12.8`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.6`,strokeLinecap:`round`}),(0,react_jsx_runtime.jsx)(`path`,{d:`M2.1 13.7v-3h3`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.6`,strokeLinecap:`round`,strokeLinejoin:`round`})]})",
+  },
+  {
+    // Tooltip/Aria-Label des Retry-Buttons: „Erneut versuchen" statt „Fortsetzen".
+    name: "composer-retry-label-de",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+    from: "input.continue\":`Generierung fortsetzen`",
+    to: "input.continue\":`Erneut versuchen`",
+  },
+  {
+    name: "composer-retry-label-en",
+    file: "node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+    from: "input.continue\":`Continue generating`",
+    to: "input.continue\":`Retry`",
+  },
 ];
 
 /**

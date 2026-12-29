@@ -20,7 +20,13 @@
     "test:setup-profile": "node --test tests/setup-profile.test.mjs",
     "test:router": "npm run build --silent && node --test tests/router.test.mjs",
     "postinstall": "node scripts/apply-vendor-patches.mjs",
-    "test:vendor-patches": "node --test tests/vendor-patches.test.mjs"
+    "test:vendor-patches": "node --test tests/vendor-patches.test.mjs",
+    "test:memory": "npm run build --silent && node --test tests/memory-substrate.test.mjs",
+    "test:prompts": "npm run build --silent && node scripts/test-prompts.mjs",
+    "test:promotion": "npm run build --silent && node scripts/test-promotion.mjs",
+    "test:reflection": "npm run build --silent && node scripts/test-reflection.mjs",
+    "test:reflection-llm": "npm run build --silent && node scripts/test-reflection-llm.mjs",
+    "test:all": "npm run build --silent && node --test tests/memory-substrate.test.mjs tests/router.test.mjs tests/setup-profile.test.mjs tests/vendor-patches.test.mjs && node scripts/test-memory.mjs && node scripts/test-prompts.mjs && node scripts/test-promotion.mjs && node scripts/test-reflection.mjs && node scripts/test-reflection-llm.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

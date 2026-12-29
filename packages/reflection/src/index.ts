@@ -10,5 +10,5 @@
 
 export * from './types.js';
 export { createMarkerExtractor } from './extract.js';
-export { createLlmExtractor, parseLlmEntries, type LlmExtractorOptions } from './llm-extract.js';
+export { createLlmExtractor, parseLlmEntries, clipTranscript, type LlmExtractorOptions } from './llm-extract.js';
 export { reflect } from './reflect.js';

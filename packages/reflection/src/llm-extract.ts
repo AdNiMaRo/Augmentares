@@ -22,8 +22,14 @@ export interface LlmExtractorOptions {
   model?: string;
   /** fetch-Implementation (für Tests injizierbar). Default: globales fetch. */
   fetchImpl?: typeof fetch;
-  /** Max. Transkript-Zeichen (Default: 24000, danach Trunkierung). */
+  /** Max. Transkript-Zeichen (Default: 24000, danach Trunkierung von vorn). */
   maxTranscriptChars?: number;
+  /** Timeout pro LLM-Call in Millisekunden (Default: 120000). */
+  requestTimeoutMs?: number;
+  /** Versuche pro Call bei 429/5xx/Netzwerkfehlern (Default: 3). */
+  maxAttempts?: number;
+  /** Backoff-Basis in Millisekunden (Default: 500, exponentiell). */
+  retryBaseDelayMs?: number;
 }
 
 const VALID_TYPES = new Set<string>(['fact', 'preference', 'experience', 'decision']);
@@ -61,10 +67,43 @@ function stripFences(text: string): string {
 }
 
 function buildUserPrompt(transcript: TranscriptMessage[], targetScope: string | undefined, maxChars: number): string {
-  let text = transcript.map((m) => `${m.role}: ${m.content}`).join('\n\n');
-  if (text.length > maxChars) text = `${text.slice(0, maxChars)}\n…[Transkript gekürzt]`;
   const scopeHint = targetScope !== undefined ? `\nDefault scope for new entries: ${targetScope}.` : '';
-  return `Condense this session transcript into memory entries.${scopeHint}\n\n--- TRANSCRIPT ---\n${text}\n--- END OF TRANSCRIPT ---`;
+  const { text, truncated } = clipTranscript(transcript, maxChars);
+  const note = truncated ? '\n…[Transkript gekürzt — älteste Nachrichten fallen weg]' : '';
+  return `Condense this session transcript into memory entries.${scopeHint}\n\n--- TRANSCRIPT ---\n${text}${note}\n--- END OF TRANSCRIPT ---`;
+}
+
+/**
+ * Transkript auf `maxChars` kürzen — von **vorn**, nicht von hinten.
+ *
+ * Vorher wurde der Kopf abgeschnitten (`text.slice(0, maxChars)`), also genau
+ * das verworfen, was am wichtigsten ist: die letzten Nachrichten einer Session
+ * tragen die Entscheidungen. Gekürzt wird jetzt nachrichtenweise vom Anfang her,
+ * und die Zeichen werden beim Zählen nicht erst im ganzen String materialisiert.
+ */
+export function clipTranscript(
+  transcript: TranscriptMessage[],
+  maxChars: number,
+): { text: string; truncated: boolean } {
+  const parts = transcript.map((m) => `${m.role}: ${m.content}`);
+  let total = 0;
+  for (const part of parts) total += part.length + 2; // +2 für den "\n\n"-Trenner
+  if (total <= maxChars) return { text: parts.join('\n\n'), truncated: false };
+  // Rückwärts sammeln, bis das Budget voll ist: der Rest bleibt der Anfang.
+  const kept: string[] = [];
+  let used = 0;
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const cost = parts[i].length + 2;
+    if (used + cost > maxChars) break;
+    used += cost;
+    kept.unshift(parts[i]);
+  }
+  if (kept.length === 0) {
+    // Einzelne Nachricht größer als das ganze Budget: harter Schnitt, aber vom
+    // Ende her, damit das Neueste erhalten bleibt.
+    return { text: parts[parts.length - 1].slice(Math.max(0, parts[parts.length - 1].length - maxChars)), truncated: true };
+  }
+  return { text: kept.join('\n\n'), truncated: true };
 }
 
 /** Parst + validiert die LLM-Antwort zu ExtractedEntry[] (robust gegen malformed JSON). */
@@ -110,30 +149,64 @@ export function createLlmExtractor(options: LlmExtractorOptions = {}): Extractor
     const model = options.model ?? process.env.AUGMENTARES_LLM_MODEL ?? 'default-chat';
     const maxChars = options.maxTranscriptChars ?? 24000;
     const doFetch = options.fetchImpl ?? fetch;
-
-    const response = await doFetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(apiKey !== '' ? { authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildUserPrompt(transcript, extractorOptions?.targetScope, maxChars) },
-        ],
-        temperature: 0,
-      }),
-      ...(extractorOptions?.signal !== undefined ? { signal: extractorOptions.signal } : {}),
+    const timeoutMs = options.requestTimeoutMs ?? 120_000;
+    const maxAttempts = options.maxAttempts ?? 3;
+    const retryBaseDelayMs = options.retryBaseDelayMs ?? 500;
+    const callerSignal = extractorOptions?.signal;
+    const effectiveTimeoutMs = extractorOptions?.timeoutMs ?? timeoutMs;
+    const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const body = JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: buildUserPrompt(transcript, extractorOptions?.targetScope, maxChars) },
+      ],
+      temperature: 0,
     });
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      throw new Error(`[reflection] LLM-Anfrage fehlgeschlagen: ${response.status} ${response.statusText}${body !== '' ? ` — ${body.slice(0, 200)}` : ''}`);
+
+    // Timeout + Retry wie im Router-Client: ein 503 oder ein hängender Call
+    // darf die ganze Reflection nicht killen, nur die Deadline zählt.
+    let lastError: Error | undefined;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (attempt > 1) await sleep(Math.min(retryBaseDelayMs * 2 ** (attempt - 1), 8000));
+      let response: Response;
+      try {
+        response = await doFetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(apiKey !== '' ? { authorization: `Bearer ${apiKey}` } : {}),
+          },
+          body,
+          ...(callerSignal !== undefined
+            ? { signal: callerSignal.aborted ? callerSignal : AbortSignal.any([callerSignal, AbortSignal.timeout(effectiveTimeoutMs)]) }
+            : { signal: AbortSignal.timeout(effectiveTimeoutMs) }),
+        });
+      } catch (error) {
+        const abortError = error instanceof Error && error.name === 'AbortError';
+        if (abortError && callerSignal?.aborted === true) throw error; // Aufrufer hat abgebrochen
+        lastError = error instanceof Error ? error : new Error(String(error));
+        if (attempt === maxAttempts) break;
+        continue;
+      }
+      if (response.ok) {
+        const data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+        const content = data.choices?.[0]?.message?.content;
+        if (typeof content !== 'string') return [];
+        return parseLlmEntries(content);
+      }
+      const text = await response.text().catch(() => '');
+      const retryable = response.status === 429 || response.status >= 500;
+      if (!retryable || attempt === maxAttempts) {
+        throw new Error(`[reflection] LLM-Anfrage fehlgeschlagen: ${response.status} ${response.statusText}${text !== '' ? ` — ${text.slice(0, 200)}` : ''}`);
+      }
+      lastError = new Error(`[reflection] LLM-Anfrage → HTTP ${response.status} (Versuch ${attempt}/${maxAttempts})`);
     }
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== 'string') return [];
-    return parseLlmEntries(content);
+    throw lastError ?? new Error(`[reflection] LLM-Anfrage: alle ${maxAttempts} Versuche fehlgeschlagen`);
   };
+}
+
+/** Wartezeit in Millisekunden (Retry-Backoff). */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

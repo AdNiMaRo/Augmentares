@@ -55,17 +55,25 @@ export async function scanRoots(roots: MemoryRoots, options: ScanOptions = {}): 
     const dir = roots.byScope[scope];
     const files = await listMarkdownFiles(dir);
     const seen = new Set<string>();
-    for (const file of files) {
-      let raw: string;
-      try {
-        raw = await readFile(file, 'utf8');
-      } catch (error) {
-        warn(`could not read ${file}: ${(error as Error).message}`);
+    // Dateien parallel lesen, sequentiell parsen: die Lesesyscalls überlappen sich,
+    // die Parse-Reihenfolge (und damit "first wins" bei Dubletten) bleibt deterministisch.
+    const raws = await Promise.all(
+      files.map(async (file): Promise<{ file: string; raw: string } | { file: string; raw?: undefined; error: Error }> => {
+        try {
+          return { file, raw: await readFile(file, 'utf8') };
+        } catch (error) {
+          return { file, error: error as Error };
+        }
+      }),
+    );
+    for (const item of raws) {
+      if (item.raw === undefined) {
+        warn(`could not read ${item.file}: ${item.error.message}`);
         continue;
       }
       let parsed;
       try {
-        parsed = parseMemoryFile(raw, file);
+        parsed = parseMemoryFile(item.raw, item.file);
       } catch (error) {
         if (error instanceof MemoryParseError) {
           if (options.strict === true) throw error;
@@ -76,17 +84,17 @@ export async function scanRoots(roots: MemoryRoots, options: ScanOptions = {}): 
       }
       const { frontmatter, body } = parsed;
       if (frontmatter.scope !== undefined && frontmatter.scope !== scope) {
-        warn(`${file}: frontmatter scope "${frontmatter.scope}" disagrees with root scope "${scope}"; using root`);
+        warn(`${item.file}: frontmatter scope "${frontmatter.scope}" disagrees with root scope "${scope}"; using root`);
       }
       if (seen.has(frontmatter.name)) {
-        warn(`${file}: duplicate name "${frontmatter.name}" within scope "${scope}"; first wins`);
+        warn(`${item.file}: duplicate name "${frontmatter.name}" within scope "${scope}"; first wins`);
         continue;
       }
       seen.add(frontmatter.name);
       entries.push({
         frontmatter: { ...frontmatter, scope },
         body,
-        path: resolve(file),
+        path: resolve(item.file),
         scope,
       });
     }

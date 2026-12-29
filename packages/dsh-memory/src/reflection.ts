@@ -65,6 +65,14 @@ export interface ReflectionConfig {
   model?: string;
   /** Trigger: 'session-end' (Default, agent/disposed) oder 'turn-end' (agent/turn-stopping, awaitable). */
   trigger?: 'session-end' | 'turn-end';
+  /**
+   * Nach jeder Reflexion: Cache der Memory-Roots verwerfen. Die Reflexion schreibt
+   * Einträge; ohne Callback sähe der Scan-Cache (mtime-Invalidisierung) die neuen
+   * Dateien erst beim nächsten readdir-Scan — der aber merkt sich mtime/size, also
+   * würde er sie sehen. Der Callback ist die explizite Absicherung, damit ein
+   * sofortiges Listing nach der Reflexion nicht vom alten Stand lebt.
+   */
+  onReflect?: () => void | Promise<void>;
 }
 
 /**
@@ -94,6 +102,7 @@ export function registerReflection(ctx: Context, config: ReflectionConfig = {}):
       const transcript = collectTranscript(agent);
       if (transcript.length === 0) return;
       await reflect(transcript, reflectOptions);
+      await config.onReflect?.();
     } catch {
       // Reflexion ist best-effort; nie den Lifecycle crashen.
     }

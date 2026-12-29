@@ -2,7 +2,7 @@
 // E2E-Test: Prompt-Bibliothek (Phase 3) — anlegen, holen, listen, revidieren,
 // rendern ([Variable]-Templates), Revisions-Historie, Fail-loud-Parse.
 
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -85,4 +85,25 @@ let badNameThrows = false;
 try { parsePromptFile('---\nname: Not_Kebab\ndescription: y\nversion: 1\n---\nbody', '/fake.md'); } catch (e) { badNameThrows = e instanceof PromptParseError; }
 ok(badNameThrows, 'Non-Kebab-Name → PromptParseError');
 
+
+// --- Test: paralleles listPrompts (≥4 Dateien) bleibt deterministisch ---
+console.log('Test: paralleles listPrompts');
+{
+  const manyDir = join(await mkdtemp(join(tmpdir(), 'prompts-parallel-')), 'prompts');
+  for (const name of ['zeta', 'alpha', 'mike', 'bravo', 'kilo', 'delta']) {
+    await createPrompt(manyDir, { name, description: `Prompt ${name}`, body: `Body ${name}.` });
+  }
+  const { prompts } = await listPrompts(manyDir);
+  eq(prompts.map((p) => p.frontmatter.name).join(','), 'alpha,bravo,delta,kilo,mike,zeta', 'parallele Liste sortiert nach Dateiname');
+  const { prompts: again } = await listPrompts(manyDir);
+  eq(JSON.stringify(again), JSON.stringify(prompts), 'zweiter paralleler List identisch');
+  const files = await readdir(manyDir);
+  eq(files.filter((f) => f.endsWith('.tmp')).length, 0, 'keine Temp-Reste nach createPrompt');
+  // Parallel createPrompt: keine verlorene Revision / kein korruptes File.
+  await Promise.all(
+    ['one', 'two', 'three'].map((name) => createPrompt(manyDir, { name, description: `Parallel ${name}`, body: 'x' })),
+  );
+  const { prompts: afterParallel } = await listPrompts(manyDir);
+  eq(afterParallel.length, 9, 'parallele Anlegungen alle vorhanden');
+}
 console.log(`\n[Prompts] ${passed} Asserts — ALLES GRÜN`);

@@ -14,7 +14,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import type { SkillCandidate, SkillDefinition } from '@deepseek-ai/dsh-skill';
 import {
   resolveRoots,
-  scanRoots,
+  scanCacheFor,
+  invalidateScanCaches,
   searchEntries,
   parseMemoryFile,
   type MemoryEntry,
@@ -71,6 +72,11 @@ export const Config: z<Config> = z.object({
 export function apply(ctx: Context, config: Config = {}): void {
   const exposeAsSkills = config.exposeAsSkills ?? true;
   const enableSearchTool = config.enableSearchTool ?? true;
+  // Ein Cache je Root-Set (Fassade `scanCacheFor` unten), geteilt von Tool und
+  // Skills-Provider: dieselben roots kosten sonst zwei komplette Reads +
+  // YAML-Parses pro Runde. Nach einem Reflexions-Write wird er verworfen.
+  const cacheFor = (roots: ReturnType<typeof resolveRoots>) => scanCacheFor(roots);
+  const invalidateCaches = (roots: ReturnType<typeof resolveRoots>): void => invalidateScanCaches(roots.byScope.project);
 
   if (enableSearchTool) {
     const searchTool = defineTool({
@@ -110,7 +116,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       async execute(args, exec) {
         const cwd = (await resolveCwd(ctx, exec)) ?? process.cwd();
         const roots = resolveRoots(cwd);
-        const { entries } = await scanRoots(roots, { onWarning: () => {} });
+        const { entries } = await cacheFor(roots).scan(roots, { onWarning: () => {} });
         const hits = await searchEntries(entries, {
           query: typeof args.query === 'string' ? args.query : '',
           limit: typeof args.limit === 'number' ? args.limit : 20,
@@ -140,7 +146,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       name: PROVIDER_NAME,
       list: async (options) => {
         const roots = resolveRoots(options.cwd);
-        const { entries } = await scanRoots(roots, { onWarning: () => {} });
+        const { entries } = await cacheFor(roots).scan(roots, { onWarning: () => {} });
         options.signal?.throwIfAborted();
         return entries.map(entryToCandidate);
       },
@@ -161,14 +167,20 @@ export function apply(ctx: Context, config: Config = {}): void {
 
   const reflection = config.reflection;
   if (reflection?.enabled === true) {
+    // Reflexion schreibt Einträge; danach wäre der Scan-Cache stale. Hooks setzen
+    // hier nur den Trigger — die Verwerfung passiert im reflect-Wrapper.
+    const reflectCwd = reflection.cwd;
     registerReflection(ctx, {
       enabled: true,
       ...(reflection.targetScope !== undefined ? { targetScope: reflection.targetScope as MemoryScope } : {}),
       ...(reflection.indexOut !== undefined ? { indexOut: reflection.indexOut } : {}),
-      ...(reflection.cwd !== undefined ? { cwd: reflection.cwd } : {}),
+      ...(reflectCwd !== undefined ? { cwd: reflectCwd } : {}),
       ...(reflection.extractor !== undefined ? { extractor: reflection.extractor === 'llm' ? 'llm' : 'marker' } : {}),
       ...(reflection.model !== undefined ? { model: reflection.model } : {}),
       ...(reflection.trigger !== undefined ? { trigger: reflection.trigger === 'turn-end' ? 'turn-end' : 'session-end' } : {}),
+      onReflect: async () => {
+        invalidateCaches(resolveRoots(reflectCwd ?? process.cwd()));
+      },
     });
   }
 }

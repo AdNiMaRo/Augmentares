@@ -32,7 +32,7 @@ export function apply(ctx: Context, config: RouterPluginConfig = {}): void {
   }
 }
 
-export { RouterClient, resolveRouterConfig, randomIdempotencyKey, RouterError, joinPath } from './client.js';
+export { RouterClient, resolveRouterConfig, randomIdempotencyKey, RouterError, joinPath, isRetryableStatus } from './client.js';
 export type { RouterConfig, CatalogModel, GenerationReceipt } from './client.js';
 export { buildRouterTools } from './tools.js';
 export type { RouterToolOptions } from './tools.js';

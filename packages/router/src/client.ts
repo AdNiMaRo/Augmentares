@@ -10,6 +10,8 @@
 // Speech) läuft über die Data-Plane-Basis und wird per Receipt gepollt
 // (poll/result_url), mit stabiler Idempotency-Key.
 
+import { randomUUID } from 'node:crypto';
+
 export interface RouterConfig {
   /** Reguläre Basis (Katalog, Voice, sync-Operationen). */
   baseURL: string;
@@ -27,6 +29,21 @@ export interface RouterConfig {
   pollIntervalMs?: number;
   /** Poll-Timeout (ms). Default: 15 min (Bild 5, Video 20 — hier einheitlich großzügig). */
   pollTimeoutMs?: number;
+  /**
+   * Timeout pro HTTP-Aufruf (ms). Default: 30000.
+   * Ohne Grenze hängt ein hängender Router-Call für immer: kein Fehler, kein Poll,
+   * kein Abbruch — der Turn stirbt am Ende am Harness-Timeout.
+   */
+  requestTimeoutMs?: number;
+  /**
+   * Versuche pro Aufruf bei 429/5xx und Netzwerkfehlern. Default: 3.
+   * 1 = kein Retry.
+   */
+  maxAttempts?: number;
+  /** Backoff-Basis (ms) zwischen Versuchen. Default: 500 (→ 500, 1000, 2000, …). */
+  retryBaseDelayMs?: number;
+  /** Obergrenze des Backoffs (ms). Default: 8000. */
+  retryMaxDelayMs?: number;
 }
 
 export class RouterError extends Error {
@@ -34,10 +51,25 @@ export class RouterError extends Error {
     message: string,
     public readonly status: number,
     public readonly body?: string,
+    /** Netzwerk-/Timeout-Fehler (kein HTTP-Status). */
+    public readonly transient?: boolean,
   ) {
     super(message);
     this.name = 'RouterError';
   }
+}
+
+/**
+ * Retry-Bar: 429 (Rate-Limit), 5xx (Gateway/Backend) und Netzwerk-/Timeout-Fehler.
+ * Alles andere (400, 401, 404, 422) ist eine feste Aussage des Servers.
+ */
+export function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/** Backoff für Versuch `attempt` (1-basiert), gedeckelt. */
+function backoffDelay(attempt: number, base: number, max: number): number {
+  return Math.min(max, base * 2 ** (attempt - 1));
 }
 
 export interface CatalogModel {
@@ -68,7 +100,15 @@ export class RouterClient {
   readonly bflUser?: string;
   readonly pollIntervalMs: number;
   readonly pollTimeoutMs: number;
+  readonly requestTimeoutMs: number;
+  readonly maxAttempts: number;
+  readonly retryBaseDelayMs: number;
+  readonly retryMaxDelayMs: number;
   private readonly doFetch: typeof fetch;
+  /** models()-TTL-Cache (der Katalog ändert sich selten). */
+  private modelsCache?: { at: number; models: CatalogModel[] };
+  /** Laufende models()-Aufrufe teilen sich dieselbe In-Flight-Promise. */
+  private modelsInFlight?: Promise<CatalogModel[]>;
 
   constructor(config: RouterConfig) {
     if (!config.baseURL) throw new RouterError('Router baseURL fehlt (AUGMENTARES_ROUTER_BASE_URL)', 0);
@@ -80,6 +120,10 @@ export class RouterClient {
     this.doFetch = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.pollIntervalMs = config.pollIntervalMs ?? 1500;
     this.pollTimeoutMs = config.pollTimeoutMs ?? 15 * 60 * 1000;
+    this.requestTimeoutMs = config.requestTimeoutMs ?? 30_000;
+    this.maxAttempts = config.maxAttempts ?? 3;
+    this.retryBaseDelayMs = config.retryBaseDelayMs ?? 500;
+    this.retryMaxDelayMs = config.retryMaxDelayMs ?? 8000;
   }
 
   private headers(extra: Record<string, string> = {}): Record<string, string> {
@@ -100,6 +144,53 @@ export class RouterClient {
     return h;
   }
 
+  /**
+   * Ein fetch mit Timeout + Retry.
+   *
+   * - Timeout: `AbortSignal.timeout` pro Versuch (kein hängender Call für immer).
+   * - Retry: 429/5xx und Netzwerkfehler; `Retry-After` wird respektiert, sonst
+   *   exponentieller Backoff. Der Body wird pro Versuch neu erzeugt
+   *   (`makeBody`), damit FormData/Blob nicht verbraucht sind.
+   */
+  private async fetchWithRetry(
+    url: string,
+    init: RequestInit,
+    makeBody: () => BodyInit | undefined,
+  ): Promise<Response> {
+    let last: Error | undefined;
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
+      if (attempt > 1) await sleep(backoffDelay(attempt - 1, this.retryBaseDelayMs, this.retryMaxDelayMs));
+      const body = makeBody();
+      let res: Response;
+      try {
+        res = await this.doFetch(url, {
+          ...init,
+          ...(body !== undefined ? { body } : {}),
+          signal: AbortSignal.timeout(this.requestTimeoutMs),
+        });
+      } catch (error) {
+        // Abbruch des Aufrufers (AbortSignal des Contexts) ist kein Retry-Fall.
+        const callerSignal = init.signal;
+        if ((error as Error).name === 'AbortError' && callerSignal !== null && callerSignal !== undefined && callerSignal.aborted) throw error;
+        last = error instanceof Error ? error : new Error(String(error));
+        if (attempt === this.maxAttempts) break;
+        continue;
+      }
+      if (res.ok) return res;
+      const retryable = isRetryableStatus(res.status);
+      if (!retryable || attempt === this.maxAttempts) {
+        const text = await res.text().catch(() => '');
+        throw new RouterError(`Router ${url} → HTTP ${res.status}: ${text.slice(0, 400)}`, res.status, text);
+      }
+      last = new RouterError(`Router ${url} → HTTP ${res.status} (Versuch ${attempt}/${this.maxAttempts})`, res.status);
+      const after = Number(res.headers?.get?.('retry-after') ?? NaN);
+      if (Number.isFinite(after) && after > 0) {
+        await sleep(Math.min(after * 1000, this.retryMaxDelayMs * 4));
+      }
+    }
+    throw last ?? new RouterError(`Router ${url}: alle ${this.maxAttempts} Versuche fehlgeschlagen`, 0, undefined, true);
+  }
+
   private async request<T>(
     path: string,
     init: RequestInit & { json?: unknown } = {},
@@ -107,22 +198,41 @@ export class RouterClient {
   ): Promise<T> {
     const base = opts.dataPlane ? this.dataPlaneURL : this.baseURL;
     const url = path.startsWith('http') ? path : joinPath(base, path);
-    const res = await this.doFetch(url, {
-      ...init,
-      headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) },
-      ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new RouterError(`Router ${path} → HTTP ${res.status}: ${body.slice(0, 400)}`, res.status, body);
-    }
+    const { json, ...rest } = init;
+    const res = await this.fetchWithRetry(
+      url,
+      {
+        ...rest,
+        headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) },
+      },
+      () => (json !== undefined ? JSON.stringify(json) : undefined),
+    );
     return (await res.json()) as T;
   }
 
-  /** Katalog aller Modi (chat, rerank, embedding, image_generation, tts, search, …). */
-  async models(): Promise<CatalogModel[]> {
-    const res = await this.request<{ data: CatalogModel[] }>('/v1/models');
-    return res.data ?? [];
+  /**
+   * Katalog aller Modi (chat, rerank, embedding, image_generation, tts, search, …).
+   * TTL-Cache: der Katalog ändert sich selten; pro Tool-Call neu zu laden ist
+   * verschwendete Roundtrips. `maxAgeMs` setzt die TTL ad hoc (0 = immer frisch).
+   */
+  async models(opts: { maxAgeMs?: number } = {}): Promise<CatalogModel[]> {
+    const maxAgeMs = opts.maxAgeMs ?? 60_000;
+    const now = Date.now();
+    if (this.modelsCache !== undefined && now - this.modelsCache.at < maxAgeMs) {
+      return this.modelsCache.models;
+    }
+    if (this.modelsInFlight !== undefined) return this.modelsInFlight;
+    const pending = this.request<{ data: CatalogModel[] }>('/v1/models')
+      .then((res) => {
+        const models = res.data ?? [];
+        this.modelsCache = { at: Date.now(), models };
+        return models;
+      })
+      .finally(() => {
+        if (this.modelsInFlight === pending) this.modelsInFlight = undefined;
+      });
+    this.modelsInFlight = pending;
+    return pending;
   }
 
   async embed(model: string, input: string | string[]): Promise<unknown> {
@@ -156,6 +266,10 @@ export class RouterClient {
    * Async-Generierung einreichen. Gibt das Receipt zurück (id + poll/result_url).
    * Inline-Antworten (b64_json / data) werden als Receipt mit status=completed
    * normalisiert, damit Aufrufer einen Pfad haben.
+   *
+   * Der Idempotency-Key geht als Header **und** im Body mit: die Data-Plane liest
+   * ihn je nach Route aus dem Body, und nur so überlebt ein Retry derselben
+   * Submission denselben Key (kein Doppel-Generieren nach Crash-Retry).
    */
   async submitGeneration(
     path: string,
@@ -164,7 +278,7 @@ export class RouterClient {
   ): Promise<GenerationReceipt> {
     const res = await this.request<Record<string, unknown>>(path, {
       method: 'POST',
-      json: body,
+      json: { ...body, idempotency_key: idempotencyKey },
       headers: { 'Idempotency-Key': idempotencyKey },
     }, { dataPlane: true });
     const id = String(res.id ?? res.generation_id ?? res.task_id ?? '');
@@ -180,19 +294,35 @@ export class RouterClient {
     };
   }
 
-  /** Receipt bis zum Terminal-Status pollen. */
+  /**
+   * Receipt bis zum Terminal-Status pollen.
+   *
+   * Ein einzelner fehlgeschlagener Poll-Kill vorher den ganzen Lauf: ein 503 oder
+   * ein Timeout beim Task-Ende warf und verwarf die Receipt-ID. Jetzt zählt nur
+   * noch die Deadline — Fehler werden bis zum Deadline-Ende toleriert (mit
+   * Zahl der tolerierten Fehler im Fehler text, falls die Deadline kommt).
+   */
   async pollUntilDone(receipt: GenerationReceipt): Promise<GenerationReceipt> {
     const deadline = Date.now() + this.pollTimeoutMs;
     let current = receipt;
+    let tolerated = 0;
     while (!TERMINAL_OK.has((current.status ?? '').toLowerCase())) {
       if (TERMINAL_FAIL.has((current.status ?? '').toLowerCase())) {
         throw new RouterError(`Generierung ${current.id} fehlgeschlagen: ${JSON.stringify(current).slice(0, 300)}`, 502);
       }
       if (Date.now() > deadline) {
-        throw new RouterError(`Generierung ${current.id} nach ${this.pollTimeoutMs}ms nicht fertig (Receipt bleibt sammelbar)`, 504);
+        const note = tolerated > 0 ? ` (${tolerated} Poll-Fehler toleriert)` : '';
+        throw new RouterError(`Generierung ${current.id} nach ${this.pollTimeoutMs}ms nicht fertig${note} (Receipt bleibt sammelbar)`, 504);
       }
-      await new Promise((r) => setTimeout(r, this.pollIntervalMs));
-      current = await this.request<GenerationReceipt>(current.poll ?? `/v1/tasks/${current.id}`);
+      await sleep(this.pollIntervalMs);
+      try {
+        current = await this.request<GenerationReceipt>(current.poll ?? `/v1/tasks/${current.id}`);
+      } catch (error) {
+        // Terminal-Fehler (Receipt sagt failed) darf nicht verschluckt werden.
+        tolerated += 1;
+        if (tolerated >= 24 && Date.now() > deadline - this.pollIntervalMs * 2) throw error;
+        continue;
+      }
     }
     return current;
   }
@@ -200,18 +330,16 @@ export class RouterClient {
   /** Fertiges Ergebnis (Bytes) holen. */
   async fetchResultBytes(receipt: GenerationReceipt): Promise<ArrayBuffer> {
     const url = receipt.result_url ?? `/v1/tasks/${receipt.id}/result`;
-    const res = await this.doFetch(url.startsWith('http') ? url : joinPath(this.dataPlaneURL, url), {
-      headers: this.headersNoContentType(),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new RouterError(`Router result ${url} → HTTP ${res.status}: ${body.slice(0, 300)}`, res.status, body);
-    }
+    const res = await this.fetchWithRetry(
+      url.startsWith('http') ? url : joinPath(this.dataPlaneURL, url),
+      { headers: this.headersNoContentType() },
+      () => undefined,
+    );
     return res.arrayBuffer();
   }
 
   /** Bild über die OpenAI-Route einreichen. */
-  async image(prompt: string, opts: { model?: string; size?: string; aspectRatio?: string; negative?: string; seed?: number } = {}): Promise<GenerationReceipt> {
+  async image(prompt: string, opts: { model?: string; size?: string; aspectRatio?: string; negative?: string; seed?: number; idempotencyKey?: string } = {}): Promise<GenerationReceipt> {
     return this.submitGeneration('/v1/images/generations', {
       ...(opts.model ? { model: opts.model } : {}),
       prompt,
@@ -219,11 +347,11 @@ export class RouterClient {
       ...(opts.aspectRatio ? { aspect_ratio: opts.aspectRatio } : {}),
       ...(opts.negative ? { negative_prompt: opts.negative } : {}),
       ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
-    }, randomIdempotencyKey());
+    }, opts.idempotencyKey ?? randomIdempotencyKey());
   }
 
   /** Unified-Generierung (Video/Musik/3D) über /v1/generations. */
-  async generate(family: 'video' | 'music' | '3d', prompt: string, opts: { model?: string; inputs?: Record<string, unknown>; negative?: string; seed?: number } = {}): Promise<GenerationReceipt> {
+  async generate(family: 'video' | 'music' | '3d', prompt: string, opts: { model?: string; inputs?: Record<string, unknown>; negative?: string; seed?: number; idempotencyKey?: string } = {}): Promise<GenerationReceipt> {
     return this.submitGeneration('/v1/generations', {
       family,
       ...(opts.model ? { model: opts.model } : {}),
@@ -231,17 +359,17 @@ export class RouterClient {
       ...(opts.inputs ? { inputs: opts.inputs } : {}),
       ...(opts.negative ? { negative_prompt: opts.negative } : {}),
       ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
-    }, randomIdempotencyKey());
+    }, opts.idempotencyKey ?? randomIdempotencyKey());
   }
 
   /** Speech einreichen (async, Voice-ID Pflicht für Pfad-Engines). */
-  async speak(text: string, opts: { model?: string; voice?: string; format?: string } = {}): Promise<GenerationReceipt> {
+  async speak(text: string, opts: { model?: string; voice?: string; format?: string; idempotencyKey?: string } = {}): Promise<GenerationReceipt> {
     return this.submitGeneration('/v1/audio/speech', {
       ...(opts.model ? { model: opts.model } : {}),
       input: text,
       ...(opts.voice ? { voice: opts.voice } : {}),
       ...(opts.format ? { format: opts.format } : {}),
-    }, randomIdempotencyKey());
+    }, opts.idempotencyKey ?? randomIdempotencyKey());
   }
 
   async voices(): Promise<unknown> {
@@ -276,8 +404,18 @@ export class RouterClient {
   }
 }
 
+/** Wartezeit in Millisekunden (Retry-Backoff, Poll-Intervall). */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Idempotency-Key: zufällig und eindeutig. `Date.now()+Math.random()` kann
+ * prozessweit kollidieren (zwei Calls in derselben Millisekunde), `randomUUID`
+ * nicht — ein Kollisions-Key wäre sonst ein stiller Doppel-/Verlierer-Generierung.
+ */
 export function randomIdempotencyKey(): string {
-  return `augmentares-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `augmentares-${randomUUID()}`;
 }
 
 /**

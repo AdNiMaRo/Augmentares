@@ -27,6 +27,12 @@ export interface ExtractedEntry {
 export interface ExtractorOptions {
   targetScope?: MemoryScope;
   signal?: AbortSignal;
+  /**
+   * Timeout pro Extraktor-Call in Millisekunden (Default: 120000). Der
+   * Extraktor ist best-effort: ein hängender Call darf die Session-Reflection
+   // nicht unbegrenzt halten.
+   */
+  timeoutMs?: number;
 }
 
 /**
@@ -45,7 +51,10 @@ export interface ReflectOptions {
   targetScope?: MemoryScope;
   /** Extraktor (Default: Marker-Extraktor). LLM-Extraktor plugged hier ein. */
   extractor?: Extractor;
-  /** Index nach dem Schreiben regenerieren (Default: true). */
+  /**
+   * Index nach dem Schreiben regenerieren (Default: true). `false` schaltet ab;
+   * `true` erzwingt den Neubau auch ohne geschriebene Einträge.
+   */
   regenerateIndex?: boolean;
   /** Index-Ausgabepfad (Default: <augmentares-home>/memory-index.json). */
   indexOut?: string;

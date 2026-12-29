@@ -2,8 +2,7 @@
 // Abgeleiteter Memory-Index (Build-Artefakt; Plan-Regel 2: niemals Hand-Pflege).
 // Wird durch Build/Reflexion regeneriert — nie von Hand editiert.
 
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { writeTextAtomic } from './atomic.js';
 import { SCOPE_SPECIFICITY, type MemoryEntry, type MemoryIndex, type MemoryIndexEntry } from './types.js';
 
 /** Gescannte Einträge auf eine kompakte Index-Zeile projezieren. */
@@ -36,8 +35,10 @@ export function buildIndex(entries: MemoryEntry[], now: Date = new Date()): Memo
   return { generated: now.toISOString(), entries: indexEntries };
 }
 
-/** Index-JSON schreiben (Parent-Verzeichnisse werden angelegt). */
+/**
+ * Index-JSON schreiben. Atomic: der Index ist ein Build-Artefakt, das concurrent
+ * von der Reflexion gelesen werden kann — halber Write = kaputtes JSON.
+ */
 export async function writeIndex(index: MemoryIndex, outPath: string): Promise<void> {
-  await mkdir(dirname(outPath), { recursive: true });
-  await writeFile(outPath, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
+  await writeTextAtomic(outPath, `${JSON.stringify(index, null, 2)}\n`);
 }

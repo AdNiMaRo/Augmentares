@@ -41,7 +41,9 @@ function snippetAround(body: string, query: string, radius = 80): string {
  */
 export async function searchEntries(entries: MemoryEntry[], options: SearchOptions): Promise<MemorySearchHit[]> {
   const query = options.query.trim();
+  // limit 0 ist eine gültige Anfrage ("gib nichts zurück"), nicht "Default nehmen".
   const limit = options.limit ?? 20;
+  if (limit <= 0) return [];
   const wantSnippets = options.snippets !== false;
   const hits: MemorySearchHit[] = [];
   for (const entry of entries) {
@@ -56,9 +58,11 @@ export async function searchEntries(entries: MemoryEntry[], options: SearchOptio
       if (includes(fm.name, query)) matched.push('name');
       if (includes(fm.description, query)) matched.push('description');
       if (fm.tags?.some(tag => includes(tag, query))) matched.push('tags');
-      if (wantSnippets && includes(entry.body, query)) {
+      // Body wird immer geprüft — `snippets: false` dämpft nur den Auszug,
+      // nicht den Treffer. (Vorher fiel der Body-Match mit weg.)
+      if (includes(entry.body, query)) {
         matched.push('body');
-        snippet = snippetAround(entry.body, query);
+        if (wantSnippets) snippet = snippetAround(entry.body, query);
       }
     }
     if (matched.length === 0) continue;

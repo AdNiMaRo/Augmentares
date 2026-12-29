@@ -7,12 +7,14 @@
 // (`rejected`). Bei Freigabe wird der Global-Eintrag geschrieben (kanonische
 // Fassung, `version` erhöht) und die Projektkopie zum Pointer (promoted + globalId).
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   augmentaresHome,
+  fileLocks,
   parseMemoryFile,
   writeEntry,
+  writeTextAtomic,
   type MemoryEntry,
   type MemoryFrontmatter,
   type MemoryRoots,
@@ -38,10 +40,15 @@ export async function loadQueue(queuePath: string): Promise<PromotionQueue> {
   return { version: 1, proposals: data.proposals as PromotionProposal[] };
 }
 
-/** Queue schreiben (verzeichnisse anlegend). */
+/**
+ * Queue schreiben (verzeichnisse anlegend, atomar).
+ *
+ * Temp-Datei + rename: ein Abbruch mitten im Write lässt die alte oder die neue
+ * Queue zurück, niemals eine halbe — sonst ist die Queue JSON-captut und alle
+ * Vorschläge sind fortan unlesbar.
+ */
 export async function saveQueue(queuePath: string, queue: PromotionQueue): Promise<void> {
-  await mkdir(dirname(queuePath), { recursive: true });
-  await writeFile(queuePath, JSON.stringify(queue, null, 2), 'utf8');
+  await writeTextAtomic(queuePath, JSON.stringify(queue, null, 2));
 }
 
 /** Noch nicht entschiedene Vorschläge. */
@@ -170,11 +177,15 @@ export async function proposePromotion(
     version,
     createdAt: new Date().toISOString(),
   };
-  const queue = await loadQueue(queuePath);
-  queue.proposals = queue.proposals.filter(existing => existing.sourceName !== name);
-  queue.proposals.push(proposal);
-  await saveQueue(queuePath, queue);
-  return proposal;
+  // Load-Modify-Save der Queue unter der Pfad-Lock: zwei parallele Vorschläge
+  // dürfen einander nicht die ganze Queue überschreiben.
+  return fileLocks.run(queuePath, async () => {
+    const queue = await loadQueue(queuePath);
+    queue.proposals = queue.proposals.filter(existing => existing.sourceName !== name);
+    queue.proposals.push(proposal);
+    await saveQueue(queuePath, queue);
+    return proposal;
+  });
 }
 
 /**
@@ -220,15 +231,19 @@ export async function reviewPromotion(
   queuePath?: string,
 ): Promise<PromotionProposal> {
   const path = queuePath ?? defaultQueuePath();
-  const queue = await loadQueue(path);
-  const proposal = queue.proposals.find(candidate => candidate.id === proposalId);
-  if (proposal === undefined) throw new Error(`promotion proposal not found: ${proposalId}`);
-  proposal.status = decision;
-  proposal.reviewedAt = new Date().toISOString();
-  proposal.reviewedBy = reviewer;
-  if (decision === 'approved') {
-    proposal.version = await applyPromotion(proposal, roots);
-  }
-  await saveQueue(path, queue);
-  return proposal;
+  // Dieselbe Lock wie in proposePromotion — sonst kann eine Freigabe einen
+  // zwischenzeitlichen Vorschlag wieder aus der Queue werfen.
+  return fileLocks.run(path, async () => {
+    const queue = await loadQueue(path);
+    const proposal = queue.proposals.find(candidate => candidate.id === proposalId);
+    if (proposal === undefined) throw new Error(`promotion proposal not found: ${proposalId}`);
+    proposal.status = decision;
+    proposal.reviewedAt = new Date().toISOString();
+    proposal.reviewedBy = reviewer;
+    if (decision === 'approved') {
+      proposal.version = await applyPromotion(proposal, roots);
+    }
+    await saveQueue(path, queue);
+    return proposal;
+  });
 }

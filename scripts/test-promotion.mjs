@@ -2,7 +2,7 @@
 // E2E-Test: Promotions-Queue (Phase 3) — Vorschlag → Diff → Freigabe/Ablehnung
 // → Global-Eintrag + Projekt-Pointer + Versionierung (Re-Promotion).
 
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -118,4 +118,22 @@ const globalParsed2 = parseMemoryFile(
 eq(globalParsed2.frontmatter.version, 2, 'Global-Version auf 2 erhöht');
 ok(globalParsed2.body.includes('V2'), 'Global-Body aktualisiert');
 
+
+// --- Test: parallele Vorschläge verlieren nichts (Queue-Lock + Atomic-Write) ---
+console.log('Test: parallele proposePromotion');
+{
+  const parallelQueue = join(home, 'promotion-queue-parallel.json');
+  const candidates = [];
+  for (let i = 0; i < 8; i++) {
+    const name = `parallel-entry-${i}`;
+    await writeProjectEntry(name, 'fact', `Parallel-Eintrag ${i}`, `Body ${i}.`);
+    candidates.push((await scanRoots(roots)).entries.find((e) => e.frontmatter.name === name));
+  }
+  await Promise.all(candidates.map((c) => proposePromotion(c, roots, { queuePath: parallelQueue })));
+  const queue = await loadQueue(parallelQueue);
+  eq(queue.proposals.length, 8, 'alle 8 parallelen Vorschläge in der Queue (kein Lost Update)');
+  eq(new Set(queue.proposals.map((p) => p.id)).size, 8, 'Vorschlags-IDs eindeutig');
+  const files = await readdir(home);
+  eq(files.filter((f) => f.includes('.tmp')).length, 0, 'keine Temp-Reste nach saveQueue');
+}
 console.log(`\n[Promotion] ${passed} Asserts — ALLES GRÜN`);

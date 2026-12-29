@@ -1,7 +1,7 @@
 {
   "name": "@augmentares/router",
   "version": "0.1.0",
-  "description": "Augmentares dsh plugin — Olares Router tools: catalog, embeddings, rerank, search, translate, image/video/music/3D generation, speech and voices.",
+  "description": "Augmentares dsh plugin \u2014 Olares Router tools: catalog, embeddings, rerank, search, translate, image/video/music/3D generation, speech and voices.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -18,7 +18,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@augmentares/memory": "^0.1.0"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0-alpha.4",
     "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1",

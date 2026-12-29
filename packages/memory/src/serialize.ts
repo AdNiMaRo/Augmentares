@@ -2,9 +2,9 @@
 // Serialisierung + Schreiben von Memory-Einträgen — Symmetrie zu parse.ts.
 // Ein Eintrag = eine `*.md` mit YAML-Frontmatter (docs/memory-standard.md).
 
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { stringify } from 'yaml';
+import { writeTextAtomic } from './atomic.js';
 import type { MemoryFrontmatter } from './types.js';
 
 /**
@@ -28,12 +28,13 @@ export function serializeEntry(frontmatter: MemoryFrontmatter, body: string): st
 }
 
 /**
- * Schreibt einen Eintrag als `<dir>/<name>.md` (legt Verzeichnisse an).
+ * Schreibt einen Eintrag als `<dir>/<name>.md`.
+ * Atomic (Temp + rename): ein Crash mitten im Write hinterlässt den alten Eintrag
+ * statt einer halben Frontmatter-Datei.
  * @returns den geschriebenen Pfad.
  */
 export async function writeEntry(dir: string, frontmatter: MemoryFrontmatter, body: string): Promise<string> {
   const path = join(dir, `${frontmatter.name}.md`);
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, serializeEntry(frontmatter, body), 'utf8');
+  await writeTextAtomic(path, serializeEntry(frontmatter, body));
   return path;
 }

@@ -7,6 +7,7 @@
 // das Ergebnis nach outputs/ geschrieben.
 
 import { mkdir, writeFile } from 'node:fs/promises';
+import { writeTextAtomic } from '@augmentares/memory';
 import { join, resolve } from 'node:path';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import type { JsonValue } from '@deepseek-ai/dsh-util-values';
@@ -20,7 +21,7 @@ import {
 export interface RouterToolOptions {
   /** Ausgabeverzeichnis (relativ zu cwd). Default: 'outputs'. */
   outDir?: string;
-  /** Client-Fabrik (Tests). Default: Env-Auflösung. */
+  /** Client-Fabrik (Tests). Default: Env-Auflösung, lazily, ein Client pro Builder. */
   makeClient?: () => RouterClient;
 }
 
@@ -33,23 +34,22 @@ function asJson(value: unknown): Record<string, JsonValue> {
   return JSON.parse(JSON.stringify(value)) as Record<string, JsonValue>;
 }
 
-function makeClient(opts: RouterToolOptions): RouterClient {
-  return opts.makeClient ? opts.makeClient() : new RouterClient(resolveRouterConfig(process.env));
-}
-
 /** Request + Idempotency-Key persistieren, dann einreichen und sammeln. */
 async function runGeneration(
-  opts: RouterToolOptions,
+  client: () => RouterClient,
+  outDir: string | undefined,
   kind: string,
   submit: (client: RouterClient, idem: string) => Promise<import('./client.js').GenerationReceipt>,
   ext: string,
 ) {
-  const client = makeClient(opts);
+  const router = client();
   const idem = randomIdempotencyKey();
-  const dir = resolve(process.cwd(), opts.outDir ?? 'outputs', `router-${Date.now().toString(36)}`);
+  const dir = resolve(process.cwd(), outDir ?? 'outputs', `router-${Date.now().toString(36)}`);
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'request.json'), JSON.stringify({ kind, idempotency_key: idem, submitted_at: new Date().toISOString() }, null, 2));
-  let receipt = await submit(client, idem);
+  await writeTextAtomic(join(dir, 'request.json'), JSON.stringify({ kind, idempotency_key: idem, submitted_at: new Date().toISOString() }, null, 2));
+  // Derselbe Key geht an submit() und in den Body: ein Crash zwischen Einreichen
+  // und Antworten darf beim Wiederholen nicht doppelt generieren.
+  let receipt = await submit(router, idem);
   // Inline-Antworten (b64_json) direkt schreiben.
   const inline = (receipt.data as Array<Record<string, unknown>> | undefined)?.[0]?.b64_json;
   if (inline) {
@@ -57,8 +57,8 @@ async function runGeneration(
     await writeFile(outPath, Buffer.from(String(inline), 'base64'));
     return { id: receipt.id, status: 'completed', path: outPath };
   }
-  receipt = await client.pollUntilDone(receipt);
-  const bytes = await client.fetchResultBytes(receipt);
+  receipt = await router.pollUntilDone(receipt);
+  const bytes = await router.fetchResultBytes(receipt);
   const outPath = join(dir, `result.${ext}`);
   await writeFile(outPath, Buffer.from(bytes));
   return { id: receipt.id, status: receipt.status ?? 'completed', path: outPath };
@@ -66,6 +66,14 @@ async function runGeneration(
 
 export function buildRouterTools(opts: RouterToolOptions = {}) {
   const tools = [];
+  // Ein geteilter, lazyer Client für alle Tools desselben Builders.
+  let shared: RouterClient | undefined;
+  const client = (): RouterClient => {
+    if (shared === undefined) {
+      shared = opts.makeClient ? opts.makeClient() : new RouterClient(resolveRouterConfig(process.env));
+    }
+    return shared;
+  };
 
   tools.push(defineTool({
     name: 'router_models',
@@ -76,7 +84,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: true, properties: { models: { type: 'array', items: { type: 'object', additionalProperties: true } } } }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      const all = await makeClient(opts).models();
+      const all = await client().models();
       const models = typeof args.mode === 'string' && args.mode
         ? all.filter((m) => m.mode === args.mode)
         : all;
@@ -96,7 +104,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     async execute(args) {
       let input: string | string[] = String(args.input);
       try { const parsed = JSON.parse(input); if (Array.isArray(parsed)) input = parsed.map(String); } catch { /* plain text */ }
-      return asJson(await makeClient(opts).embed(String(args.model), input));
+      return asJson(await client().embed(String(args.model), input));
     },
   }));
 
@@ -113,7 +121,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
       const documents = JSON.parse(String(args.documents)) as string[];
-      return asJson(await makeClient(opts).rerank(String(args.model), String(args.query), documents, typeof args.top_k === 'number' ? args.top_k : undefined));
+      return asJson(await client().rerank(String(args.model), String(args.query), documents, typeof args.top_k === 'number' ? args.top_k : undefined));
     },
   }));
 
@@ -127,7 +135,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return asJson(await makeClient(opts).search(String(args.model ?? 'default-search'), String(args.query)));
+      return asJson(await client().search(String(args.model ?? 'default-search'), String(args.query)));
     },
   }));
 
@@ -142,7 +150,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return asJson(await makeClient(opts).translate(String(args.text), {
+      return asJson(await client().translate(String(args.text), {
         to: typeof args.to === 'string' ? args.to : undefined,
         detect: args.detect === true,
       }));
@@ -163,12 +171,13 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, status: { type: 'string' }, path: { type: 'string' } } }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return runGeneration(opts, 'image', async (client) => client.image(String(args.prompt), {
+      return runGeneration(client, opts.outDir, 'image', async (router, idem) => router.image(String(args.prompt), {
         model: typeof args.model === 'string' ? args.model : undefined,
         size: typeof args.size === 'string' ? args.size : undefined,
         aspectRatio: typeof args.aspect_ratio === 'string' ? args.aspect_ratio : undefined,
         negative: typeof args.negative === 'string' ? args.negative : undefined,
         seed: typeof args.seed === 'number' ? args.seed : undefined,
+        idempotencyKey: idem,
       }), 'png');
     },
   }));
@@ -187,13 +196,18 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, status: { type: 'string' }, path: { type: 'string' } } }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      const family = String(args.family) as 'video' | 'music' | '3d';
+      const families = ['video', 'music', '3d'];
+      const family = String(args.family).trim().toLowerCase();
+      if (!families.includes(family)) {
+        throw new Error(`router_generate: unbekanntes family "${args.family}" — erwartet: ${families.join(' | ')}`);
+      }
       const ext = family === 'video' ? 'mp4' : family === 'music' ? 'mp3' : 'glb';
-      return runGeneration(opts, family, async (client) => client.generate(family, String(args.prompt ?? ''), {
+      return runGeneration(client, opts.outDir, family, async (router, idem) => router.generate(family as 'video' | 'music' | '3d', String(args.prompt ?? ''), {
         model: typeof args.model === 'string' ? args.model : undefined,
         inputs: typeof args.inputs === 'string' ? JSON.parse(args.inputs) as Record<string, unknown> : undefined,
         negative: typeof args.negative === 'string' ? args.negative : undefined,
         seed: typeof args.seed === 'number' ? args.seed : undefined,
+        idempotencyKey: idem,
       }), ext);
     },
   }));
@@ -210,10 +224,11 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, status: { type: 'string' }, path: { type: 'string' } } }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return runGeneration(opts, 'speech', async (client) => client.speak(String(args.text), {
+      return runGeneration(client, opts.outDir, 'speech', async (router, idem) => router.speak(String(args.text), {
         model: typeof args.model === 'string' ? args.model : undefined,
         voice: typeof args.voice === 'string' ? args.voice : undefined,
         format: typeof args.format === 'string' ? args.format : undefined,
+        idempotencyKey: idem,
       }), typeof args.format === 'string' ? args.format.replace(/^\./, '') : 'wav');
     },
   }));
@@ -225,7 +240,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     parameters: {},
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute() {
-      return asJson(await makeClient(opts).voices());
+      return asJson(await client().voices());
     },
   }));
 
@@ -239,7 +254,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return asJson(await makeClient(opts).voiceDesign(String(args.description), {
+      return asJson(await client().voiceDesign(String(args.description), {
         save: typeof args.save === 'string' ? args.save : undefined,
       }));
     },
@@ -255,7 +270,7 @@ export function buildRouterTools(opts: RouterToolOptions = {}) {
     },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_a, v) => jsonRender(v) },
     async execute(args) {
-      return asJson(await makeClient(opts).transcribe(String(args.file), typeof args.model === 'string' ? args.model : undefined));
+      return asJson(await client().transcribe(String(args.file), typeof args.model === 'string' ? args.model : undefined));
     },
   }));
 

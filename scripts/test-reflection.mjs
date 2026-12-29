@@ -114,5 +114,33 @@ console.log('\n[custom extractor seam]');
   }
 }
 
+
+// --- Index-Regeneration nur bei Änderungen ---
+console.log('\n[index-skip]');
+{
+  const { tmp, proj } = await makeProject();
+  try {
+    const roots = resolveRoots(proj);
+    const empty = await reflect(
+      [{ role: 'user', content: 'nichts merkenswertes' }],
+      { roots, targetScope: 'project', indexOut: join(tmp, 'idx-empty.json') },
+    );
+    ok('kein Treffer → kein Index geschrieben', empty.written.length === 0 && empty.index === undefined);
+    await access(join(tmp, 'idx-empty.json')).then(
+      () => ok('Index-Datei existiert nicht', false),
+      () => ok('Index-Datei existiert nicht', true),
+    );
+    const forced = await reflect(
+      [{ role: 'user', content: 'nichts merkenswertes' }],
+      { roots, targetScope: 'project', regenerateIndex: true, indexOut: join(tmp, 'idx-forced.json') },
+    );
+    ok('regenerateIndex: true erzwingt den Index auch ohne Treffer', forced.index !== undefined);
+    await access(join(tmp, 'idx-forced.json'));
+    ok('erzwungener Index auf Platte', true);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

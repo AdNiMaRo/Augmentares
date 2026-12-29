@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createLlmExtractor, parseLlmEntries, reflect } from '@augmentares/reflection';
+import { clipTranscript, createLlmExtractor, parseLlmEntries, reflect } from '@augmentares/reflection';
 import { scanRoots } from '@augmentares/memory';
 
 let passed = 0;
@@ -229,6 +229,90 @@ await check('reflect() mit LLM-Extraktor (gemockt) schreibt Entries + Index', as
   assert.equal(entries[0].frontmatter.name, 'uses-pnpm');
   assert.ok(fs.existsSync(path.join(root, 'idx.json')));
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+
+console.log('== clipTranscript (Kopf-Kürzung: neueste Nachrichten bleiben) ==');
+
+await check('kurzes Transkript unverändert', () => {
+  const r = clipTranscript([{ role: 'user', content: 'hallo' }], 100);
+  assert.equal(r.truncated, false);
+  assert.equal(r.text, 'user: hallo');
+});
+
+await check('langes Transkript schneidet die ÄLTESTEN Nachrichten ab', () => {
+  const msgs = [];
+  for (let i = 1; i <= 20; i++) msgs.push({ role: 'user', content: `Nachricht ${String(i).padStart(2, '0')}` });
+  const r = clipTranscript(msgs, 80);
+  assert.equal(r.truncated, true);
+  assert.ok(r.text.includes('Nachricht 20'), 'neueste Nachricht vorhanden');
+  assert.ok(!r.text.includes('Nachricht 01'), 'älteste Nachricht gekürzt');
+  assert.ok(r.text.length <= 80);
+});
+
+await check('einzelne überlange Nachricht wird am ENDE gekürzt', () => {
+  const r = clipTranscript([{ role: 'user', content: 'x'.repeat(500) }], 40);
+  assert.equal(r.truncated, true);
+  assert.equal(r.text.length, 40);
+  assert.ok(r.text.endsWith('x'));
+});
+
+console.log('== LLM-Extraktor: Timeout + Retry ==');
+
+await check('Retry bei 503, dann Erfolg', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) return mockResponse('busy', { ok: false, status: 503 });
+    return mockResponse(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ entries: [{ name: 'retry-ok', description: 'd', type: 'fact' }] }) } }],
+    }));
+  };
+  const extractor = createLlmExtractor({ baseUrl: 'https://x.test/v1', fetchImpl, maxAttempts: 3, retryBaseDelayMs: 1 });
+  const entries = await extractor([{ role: 'user', content: 'merke retry' }]);
+  assert.equal(calls, 2);
+  assert.equal(entries[0].name, 'retry-ok');
+});
+
+await check('kein Retry bei 400', async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; return mockResponse('bad', { ok: false, status: 400 }); };
+  const extractor = createLlmExtractor({ baseUrl: 'https://x.test/v1', fetchImpl, maxAttempts: 3, retryBaseDelayMs: 1 });
+  await assert.rejects(() => extractor([{ role: "user", content: "x" }]), /LLM-Anfrage fehlgeschlagen: 400/);
+  assert.equal(calls, 1);
+});
+
+await check('Timeout feuert und wird retried', async () => {
+  let calls = 0;
+  const fetchImpl = async (_url, init = {}) => {
+    calls += 1;
+    return new Promise((_res, rej) => {
+      const keepAlive = setInterval(() => {}, 1000);
+      init.signal.addEventListener('abort', () => {
+        clearInterval(keepAlive);
+        const err = new Error('aborted'); err.name = 'AbortError'; rej(err);
+      });
+    });
+  };
+  const extractor = createLlmExtractor({ baseUrl: 'https://x.test/v1', fetchImpl, requestTimeoutMs: 10, maxAttempts: 2, retryBaseDelayMs: 1 });
+  await assert.rejects(() => extractor([{ role: 'user', content: 'x' }]));
+  assert.equal(calls, 2);
+});
+
+await check('Transkript-Kürzung behält die neuesten Nachrichten im Prompt', async () => {
+  let seenBody = '';
+  const fetchImpl = async (_url, init = {}) => {
+    seenBody = init.body;
+    return mockResponse(JSON.stringify({ choices: [{ message: { content: '{"entries": []}' } }] }));
+  };
+  const extractor = createLlmExtractor({ baseUrl: 'https://x.test/v1', fetchImpl, maxTranscriptChars: 60 });
+  const msgs = [];
+  for (let i = 1; i <= 10; i++) msgs.push({ role: 'user', content: `Msg ${String(i).padStart(2, '0')}` });
+  await extractor(msgs);
+  const prompt = JSON.parse(seenBody).messages[1].content;
+  assert.ok(prompt.includes('Msg 10'), 'neueste Nachricht im Prompt');
+  assert.ok(!prompt.includes('Msg 01'), 'älteste Nachricht weg');
+  assert.ok(prompt.includes('gekürzt'), 'Kürzungs-Hinweis gesetzt');
 });
 
 console.log(`\n[reflection-llm] ${passed} passed, ${failed} failed`);

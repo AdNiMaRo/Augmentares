@@ -19,6 +19,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@augmentares/memory": "^0.1.0",
     "yaml": "^2.9.0"
   },
   "license": "SEE LICENSE IN LICENSE"

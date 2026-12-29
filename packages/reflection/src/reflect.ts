@@ -58,10 +58,14 @@ export async function reflect(
 
   let index: MemoryIndex | undefined;
   if (options.regenerateIndex !== false) {
-    const { entries } = await scanRoots(roots, { onWarning: options.onWarning });
-    index = buildIndex(entries);
-    const out = options.indexOut ?? join(augmentaresHome(), 'memory-index.json');
-    await writeIndex(index, out);
+    // Kein Treffer, kein Grund für einen Voll-Rescan + Index-Neubau: die
+    // Reflection läuft am Ende jeder Session, die Roots ändern sich nur hier.
+    if (written.length > 0 || options.regenerateIndex === true) {
+      const { entries } = await scanRoots(roots, { onWarning: options.onWarning });
+      index = buildIndex(entries);
+      const out = options.indexOut ?? join(augmentaresHome(), 'memory-index.json');
+      await writeIndex(index, out);
+    }
   }
 
   return { written, extracted, ...(index !== undefined ? { index } : {}) };

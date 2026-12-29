@@ -78,6 +78,16 @@
         exposeAsSkills: true
         enableSearchTool: true
 
+# Augmentares Memory-Graph (rechtes Sidebar-Panel, 3D) + Session-Verschieben
+# (linke Sidebar). Client-Plugins: der `dsh.client`-Marker in den
+# package.json-Dateien meldet sie dem Browser-Roster; die Host-Hälften
+# registrieren die Remotes `augmentaresMemory` bzw. `augmentaresSessionMove`.
+- insert:
+    - id: augmentares-memory-ui
+      name: '@augmentares/dsh-memory-ui'
+    - id: augmentares-session-move
+      name: '@augmentares/dsh-session-move'
+
 # Augmentares Router-Verdrahtung: Router-Tools (Katalog, Media, Speech, Voice).
 # Lokales Workspace-Paket (@augmentares/router → packages/router), Env-gesteuert.
 - insert:

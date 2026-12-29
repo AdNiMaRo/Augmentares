@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.19
+  version: 0.1.20
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.19"
+  versionName: "0.1.20"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,25 +33,17 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.19**
+    **Augmentares 0.1.20**
 
-    - Memory-Scan-Cache: search_memory und der Skills-Provider lesen
-      nur noch geänderte Dateien neu (mtime+Größe), statt bei jedem
-      Aufruf alle .md-Dateien zu lesen und YAML zu parsen.
-    - Router-Timeouts + Retry: 30 s pro Aufruf, 429/5xx und
-      Netzwerkfehler werden mit Backoff wiederholt; pollUntilDone
-      toleriert einzelne transiente Poll-Fehler.
-    - Idempotency-Key wird durchgereicht: er landet als Header und
-      im Body, request.json persistiert denselben Key — kein
-      Doppel-Generieren nach Crash-Retry.
-    - Atomare Writes (Temp-Datei + rename) + Mutex für Memory-,
-      Prompt- und Queue-Writes — kein korrupter Zustand mehr bei
-      Crash oder parallelen Writes.
-    - Search-Fixes: snippets: false deaktiviert nur noch den
-      Auszug, limit: 0 liefert korrekt keine Treffer. Index wird
-      nur noch bei Schreibvorgängen neu gebaut. Transcript wird
-      vom Ende her gekürzt (neueste Nachrichten bleiben).
-    - Geteilter Router-Client + models()-TTL-Cache.
+    - Gedächtnis-Graph in der rechten Sidebar: 3D-Punktwolke
+      (rotieren, zoomen), ein Punkt pro Memory-Eintrag, Typ-Filter
+      mit Farben und Symbolen. Klick lädt den Eintrag lazy,
+      „Alles laden" holt alle Bodies, „Minimaler Index" setzt
+      zurück. Doppelklick öffnet den Eintrag als .md im neuen
+      Tab; SVG-Export und Index-Ansicht inklusive.
+    - Sessions in der linken Sidebar in andere Arbeitsbereiche
+      verschieben: Kopie per Fork mit neuem cwd im Ziel-Workspace,
+      danach Archivierung der Quelle.
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

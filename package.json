@@ -11,10 +11,12 @@
     "packages/prompts",
     "packages/dsh-memory",
     "packages/reflection",
-    "packages/router"
+    "packages/router",
+    "packages/dsh-memory-ui",
+    "packages/dsh-session-move"
   ],
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/router/tsconfig.json",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/dsh-memory-ui/tsconfig.json && cp packages/dsh-memory-ui/src/client.js packages/dsh-memory-ui/lib/client.js && tsc -p packages/dsh-session-move/tsconfig.json && cp packages/dsh-session-move/src/client.js packages/dsh-session-move/lib/client.js && tsc -p packages/router/tsconfig.json",
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/skills/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit && tsc -p packages/router/tsconfig.json --noEmit",
     "test:installer": "bash tests/installer-test.sh",
     "test:setup-profile": "node --test tests/setup-profile.test.mjs",
@@ -26,7 +28,7 @@
     "test:promotion": "npm run build --silent && node scripts/test-promotion.mjs",
     "test:reflection": "npm run build --silent && node scripts/test-reflection.mjs",
     "test:reflection-llm": "npm run build --silent && node scripts/test-reflection-llm.mjs",
-    "test:all": "npm run build --silent && node --test tests/memory-substrate.test.mjs tests/router.test.mjs tests/setup-profile.test.mjs tests/vendor-patches.test.mjs && node scripts/test-memory.mjs && node scripts/test-prompts.mjs && node scripts/test-promotion.mjs && node scripts/test-reflection.mjs && node scripts/test-reflection-llm.mjs"
+    "test:all": "npm run build --silent && node --test tests/memory-substrate.test.mjs tests/router.test.mjs tests/setup-profile.test.mjs tests/vendor-patches.test.mjs tests/client-bundles.test.mjs && node scripts/test-memory.mjs && node scripts/test-prompts.mjs && node scripts/test-promotion.mjs && node scripts/test-reflection.mjs && node scripts/test-reflection-llm.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

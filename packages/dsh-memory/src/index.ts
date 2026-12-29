@@ -23,6 +23,7 @@ import {
   type MemoryType,
 } from '@augmentares/memory';
 import { registerReflection } from './reflection.js';
+import { AugmentaresMemoryRemote } from './remote.js';
 
 export const name = 'augmentares-memory';
 export const inject = ['tools', 'skills', 'workingDirectory'];
@@ -70,6 +71,8 @@ export const Config: z<Config> = z.object({
 });
 
 export function apply(ctx: Context, config: Config = {}): void {
+  // Datenkanal für die Memory-Graph-UI (rechter Sidebar-Tab).
+  ctx.plugin(AugmentaresMemoryRemote);
   const exposeAsSkills = config.exposeAsSkills ?? true;
   const enableSearchTool = config.enableSearchTool ?? true;
   // Ein Cache je Root-Set (Fassade `scanCacheFor` unten), geteilt von Tool und

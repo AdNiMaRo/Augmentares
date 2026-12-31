@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.23
+  version: 0.1.24
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.23"
+  versionName: "0.1.24"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,7 +33,7 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.23**
+    **Augmentares 0.1.24**
 
     - Fix: Gedächtnis-Graph, Session-Verschieben und Video-
       Vorschau waren nie geladen — setup-profile verlinkte nur

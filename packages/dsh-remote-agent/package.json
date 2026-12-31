@@ -1,0 +1,18 @@
+{
+  "name": "@augmentares/dsh-remote-agent",
+  "version": "0.1.0",
+  "description": "Augmentares Remote-Agent für Zielrechner (Linux) — meldet sich aktiv per Long-Polling bei der Augmentares-Instanz an; Befehle, Dateien und Bildschirmsteuerung unter den Rechten des Startusers.",
+  "type": "module",
+  "main": "agent.mjs",
+  "exports": {
+    ".": "./agent.mjs",
+    "./install.sh": "./install.sh",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "agent.mjs",
+    "install.sh",
+    "README.md"
+  ],
+  "license": "SEE LICENSE IN LICENSE"
+}

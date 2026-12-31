@@ -1,7 +1,7 @@
 # Augmentares — Werte.
 # Image-Tag == Chart.yaml version == OlaresManifest metadata.version.
 
-image: ghcr.io/adnimaro/augmentares:0.1.23
+image: ghcr.io/adnimaro/augmentares:0.1.24
 imagePullPolicy: Always
 
 augmentares:

@@ -97,6 +97,13 @@
     - id: augmentares-video-preview
       name: '@augmentares/dsh-video-preview'
 
+# Remote-Sessions: Agent meldet sich per Long-Polling an (Linux zuerst),
+# SSH als Alternative. Kontextmenü auf Arbeitsbereichen, Badge in der
+# Session-Liste, Tools remote_exec/remote_file/remote_screenshot/remote_input.
+- insert:
+    - id: augmentares-remote-session
+      name: '@augmentares/dsh-remote-session'
+
 # Augmentares Router-Verdrahtung: Router-Tools (Katalog, Media, Speech, Voice).
 # Lokales Workspace-Paket (@augmentares/router → packages/router), Env-gesteuert.
 - insert:

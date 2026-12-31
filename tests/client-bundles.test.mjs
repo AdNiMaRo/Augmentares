@@ -46,3 +46,10 @@ test('dsh-video-preview client bundle: apply + inject', () => {
   const m = loadBundle('packages/dsh-video-preview/src/client.js', '@augmentares/dsh-video-preview');
   assert.ok(m.inject.includes('documentPreviews'), 'Video-Preview braucht die Format-Registry');
 });
+
+test('dsh-remote-session client bundle: apply + inject', () => {
+  const m = loadBundle('packages/dsh-remote-session/src/client.js', '@augmentares/dsh-remote-session');
+  assert.ok(m.inject.includes('contextMenus'), 'Remote-Session braucht das Kontextmenü');
+  assert.ok(m.inject.includes('remote.augmentaresRemote'));
+  assert.ok(m.inject.includes('remote.session'));
+});

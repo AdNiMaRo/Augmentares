@@ -1,0 +1,44 @@
+{
+  "name": "@augmentares/dsh-remote-session",
+  "version": "0.1.0",
+  "description": "Augmentares dsh plugin \u2014 Remote-Sessions auf Zielrechnern: Agent meldet sich per Long-Polling an, Befehle/Dateien/Bildschirm unter den Rechten des Startusers; SSH als Alternative.",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && cp src/client.js lib/client.js && cp ../dsh-remote-agent/agent.mjs lib/agent.mjs && cp ../dsh-remote-agent/install.sh lib/install.sh"
+  },
+  "dependencies": {
+    "@augmentares/memory": "*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.0-alpha.4",
+    "@deepseek-ai/dsh-host-webserver": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.3.0-alpha.1"
+  },
+  "license": "SEE LICENSE IN LICENSE"
+}

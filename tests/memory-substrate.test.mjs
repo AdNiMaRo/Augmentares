@@ -74,11 +74,14 @@ describe('writeTextAtomic', () => {
     const root = await tmpDir('aug-atomic4-');
     const target = join(root, 'racy.json');
     const filler = JSON.stringify({ pad: 'x'.repeat(4096) });
+    // Gleiche Länge pro Fassung (padStart): bei parallelen Writes gewinnt
+    // NICHT deterministisch der letzte gestartete — ohne Pad gewinnt z. B.
+    // i=10 (filler+3) statt i=9 (filler+2) und der Length-Assert flake.
     await Promise.all(
-      Array.from({ length: 12 }, (_unused, i) => writeTextAtomic(target, `${filler}-${i}`)),
+      Array.from({ length: 12 }, (_unused, i) => writeTextAtomic(target, `${filler}-${String(i).padStart(2, '0')}`)),
     );
     const raw = await readFile(target, 'utf8');
-    assert.equal(raw.length, filler.length + 2);
+    assert.equal(raw.length, filler.length + 3);
     assert.ok(raw.startsWith('{"pad"'), 'Ziel muss eine vollständige Fassung sein');
     assert.deepEqual((await readdir(root)).sort(), ['racy.json'], 'kein *.tmp zurückgelassen');
     await rm(root, { recursive: true, force: true });

@@ -34,4 +34,4 @@ Persistente JSON unter `<augmentaresHome>/promotion-queue.json` (per `queuePath`
 
 ## Test
 
-`scripts/test-promotion.mjs` — 27/27 grün (Vorschlag, Diff, Freigabe → Global + Pointer, Ablehnung, Re-Promotion/Version-Bump, Reviewer-Agent).
+`scripts/test-promotion.mjs` — 30/30 grün (Vorschlag, Diff, Freigabe → Global + Pointer, Ablehnung, Re-Promotion/Version-Bump, Reviewer-Agent).

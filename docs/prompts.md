@@ -43,4 +43,4 @@ Der Body ist das **Template** mit `[Variable]`-Platzhaltern. `[clipboard]` ist e
 
 ## Test
 
-`scripts/test-prompts.mjs` — 23/23 grün (anlegen, holen, listen, rendern, revidieren/Revisions-Historie, Fail-loud-Parse).
+`scripts/test-prompts.mjs` — 27/27 grün (anlegen, holen, listen, rendern, revidieren/Revisions-Historie, Fail-loud-Parse).

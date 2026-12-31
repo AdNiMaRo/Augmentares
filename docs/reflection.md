@@ -70,8 +70,8 @@ type Extractor = (transcript: TranscriptMessage[], options?: ExtractorOptions) =
 
 ## Tests
 
-- `scripts/test-reflection.mjs` — **13/13 grün**: Marker-Extraktion, Pipeline (schreiben + Index +
+- `scripts/test-reflection.mjs` — **17/17 grün**: Marker-Extraktion, Pipeline (schreiben + Index +
   Suche), Custom-Extractor-Seam.
-- `scripts/test-reflection-llm.mjs` — **17/17 grün**: LLM-Extraktor (gemocktes `fetch`):
+- `scripts/test-reflection-llm.mjs` — **24/24 grün**: LLM-Extraktor (gemocktes `fetch`):
   Parsing/Robustheit, Prompt-Aufbau, HTTP-Fehler, + Integration `reflect()` → schreibt + Index.
   Zusätzlich gegen den echten Proxy verifiziert (trennt preference vs. fact sauber).

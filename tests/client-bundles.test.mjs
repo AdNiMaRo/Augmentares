@@ -41,3 +41,8 @@ test('dsh-session-move client bundle: apply + inject', () => {
   const m = loadBundle('packages/dsh-session-move/src/client.js', '@augmentares/dsh-session-move');
   assert.ok(m.inject.includes('remote.augmentaresSessionMove'));
 });
+
+test('dsh-video-preview client bundle: apply + inject', () => {
+  const m = loadBundle('packages/dsh-video-preview/src/client.js', '@augmentares/dsh-video-preview');
+  assert.ok(m.inject.includes('documentPreviews'), 'Video-Preview braucht die Format-Registry');
+});

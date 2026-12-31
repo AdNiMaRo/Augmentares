@@ -13,10 +13,11 @@
     "packages/reflection",
     "packages/router",
     "packages/dsh-memory-ui",
-    "packages/dsh-session-move"
+    "packages/dsh-session-move",
+    "packages/dsh-video-preview"
   ],
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/dsh-memory-ui/tsconfig.json && cp packages/dsh-memory-ui/src/client.js packages/dsh-memory-ui/lib/client.js && tsc -p packages/dsh-session-move/tsconfig.json && cp packages/dsh-session-move/src/client.js packages/dsh-session-move/lib/client.js && tsc -p packages/router/tsconfig.json",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/skills/tsconfig.json && tsc -p packages/prompts/tsconfig.json && tsc -p packages/reflection/tsconfig.json && tsc -p packages/dsh-memory/tsconfig.json && tsc -p packages/dsh-memory-ui/tsconfig.json && cp packages/dsh-memory-ui/src/client.js packages/dsh-memory-ui/lib/client.js && tsc -p packages/dsh-session-move/tsconfig.json && cp packages/dsh-session-move/src/client.js packages/dsh-session-move/lib/client.js && tsc -p packages/dsh-video-preview/tsconfig.json && cp packages/dsh-video-preview/src/client.js packages/dsh-video-preview/lib/client.js && tsc -p packages/router/tsconfig.json",
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/memory/tsconfig.json --noEmit && tsc -p packages/skills/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/reflection/tsconfig.json --noEmit && tsc -p packages/dsh-memory/tsconfig.json --noEmit && tsc -p packages/router/tsconfig.json --noEmit",
     "test:installer": "bash tests/installer-test.sh",
     "test:setup-profile": "node --test tests/setup-profile.test.mjs",

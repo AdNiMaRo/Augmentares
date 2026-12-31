@@ -7,14 +7,14 @@ metadata:
   title: Augmentares
   description: Agent-Harness mit Gedächtnis — verdrahtet auf Olares Router
   icon: https://raw.githubusercontent.com/AdNiMaRo/Augmentares/main/docs/icon.png
-  version: 0.1.22
+  version: 0.1.23
   categories:
     - agents
   tags:
     - agent
     - memory
 spec:
-  versionName: "0.1.22"
+  versionName: "0.1.23"
   runAsUser: true
   fullDescription: |
     Augmentares ist ein Open-Source-Agent-Harness auf deepseek-harness (dsh)
@@ -33,12 +33,17 @@ spec:
     - Router-App installiert (Dependency `router`)
     - Arch: amd64
   upgradeDescription: |
-    **Augmentares 0.1.22**
+    **Augmentares 0.1.23**
 
+    - Fix: Gedächtnis-Graph, Session-Verschieben und Video-
+      Vorschau waren nie geladen — setup-profile verlinkte nur
+      dsh-memory + router ins Profil, die neuen Client-Plugins
+      blieben unauflösbar. Die Plugin-Liste leitet sich jetzt
+      aus dem Patch-Layer ab.
+    - Neu: MP4-Video-Vorschau (H.264) im Dokument-Preview —
+      mp4/m4v/webm/mov öffnen im Dateitab als <video>.
     - Gedächtnis-Graph jetzt aufrufbar: Guide-Eintrag in der
-      rechten Sidebar ergänzt (Tab war registriert, aber
-      nirgends zu öffnen). Danach: rechte Sidebar öffnen,
-      „Gedächtnis-Graph" wählen.
+      rechten Sidebar („Gedächtnis-Graph").
   developer: AdNiMaRo
   submitter: AdNiMaRo
   locale:

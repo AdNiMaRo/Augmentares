@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -136,6 +136,29 @@ test('nicht-ganzzahliges CONTEXT_WINDOW bricht laut ab', (t) => {
       return;
     }
     assert.match(res.stderr, /AUGMENTARES_LLM_CONTEXT_WINDOW/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// Regression 0.1.20 → 0.1.22: Die Plugin-Liste in setup-profile.mjs war
+// fix ['dsh-memory', 'router']. Neue Workspace-Pakete (dsh-memory-ui,
+// dsh-session-move) wurden nie ins Profil-node_modules verlinkt — der
+// cordis-Loader löste ihre Patch-Einträge nicht auf, die Plugins blieben
+// ungeladen (kein Gedächtnis-Tab, kein Guide-Eintrag, kein Verschieben-
+// Menü). Seit 0.1.23 leitet sich die Liste aus dem Patch-Layer ab; dieser
+// Test prüft, dass JEDER @augmentares-Name im Patch einen Link hat.
+test('verlinkt jedes @augmentares-Plugin aus dem Patch-Layer ins Profil', () => {
+  const { home, res } = runSetup({});
+  try {
+    assert.equal(res.status, 0, res.stderr);
+    const patch = renderedWebPatch(home);
+    const names = [...new Set([...patch.matchAll(/name:\s*'?@augmentares\/([A-Za-z0-9._-]+)/g)].map(match => match[1]))];
+    assert.ok(names.length >= 4, `erwartet mind. 4 Plugins im Patch-Layer, fand: ${names.join(', ')}`);
+    for (const name of names) {
+      const link = join(home, 'profiles', 'augmentares-web', 'node_modules', '@augmentares', name);
+      assert.ok(existsSync(link), `Plugin-Link fehlt im Profil: @augmentares/${name}`);
+    }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

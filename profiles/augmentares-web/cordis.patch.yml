@@ -88,6 +88,15 @@
     - id: augmentares-session-move
       name: '@augmentares/dsh-session-move'
 
+# MP4-Vorschau im Dokument-Preview (rechtes Sidebar, Dateitab): registriert
+# mp4/m4v/webm/mov in der Format-Registry `documentPreviews` und liefert
+# einen <video>-Body. Reines Client-Plugin (Host-Hälfte leer), wie
+# memory-ui/session-move — nur im Web-Profil, da der Browser die Vorschau
+# rendert.
+- insert:
+    - id: augmentares-video-preview
+      name: '@augmentares/dsh-video-preview'
+
 # Augmentares Router-Verdrahtung: Router-Tools (Katalog, Media, Speech, Voice).
 # Lokales Workspace-Paket (@augmentares/router → packages/router), Env-gesteuert.
 - insert:

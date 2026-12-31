@@ -109,7 +109,16 @@ for (const { name, template } of PROFILES) {
   // selbst). Liegt DSH_HOME außerhalb des Repos (Normalfall: ~/.dsh), ist
   // das Repo-node_modules unauffindbar → Augmentares-Plugins ins Profil
   // verlinken. Idempotent (Links werden ersetzt).
-  for (const plugin of ['dsh-memory', 'router']) {
+  // Die Plugin-Liste leitet sich aus dem Patch-Layer selbst ab (Quelle der
+  // Wahrheit): jeder '@augmentares/…'-Eintrag im Patch ist ein Plugin, das
+  // der Loader auflösen muss. Eine fixe Liste vergisst neue Pakete — genau
+  // daran fehlten 0.1.20 dsh-memory-ui und dsh-session-move (Plugin blieb
+  // ungeladen, Tab und Guide-Eintrag tauchten nirgends auf).
+  const pluginNames = [...new Set(
+    [...rendered.matchAll(/name:\s*['"]?@augmentares\/([A-Za-z0-9._-]+)/g)].map(match => match[1]),
+  )];
+  if (pluginNames.length === 0) fail(`Patch-Layer enthält keinen einzigen '@augmentares/…'-Plugin-Eintrag: ${patchSrc}`);
+  for (const plugin of pluginNames) {
     const pluginSrc = join(REPO, 'node_modules', '@augmentares', plugin);
     if (!existsSync(pluginSrc)) fail(`@augmentares/${plugin} nicht in ${REPO}/node_modules — zuerst 'npm install' + 'npm run build' ausführen.`);
     const linkDst = join(profileDir, 'node_modules', '@augmentares', plugin);
